@@ -1,7 +1,7 @@
-//! Чтение и разбор файлов `.rol`: текст на входе, структуры с местами на выходе.
+//! Reading and parsing of `.rol` files: text in, structures with positions out.
 //!
-//! Крейт не читает диск, не знает ссылок между файлами и правил модели.
-//! Ошибка одного поля не отменяет остальные: причины попадают в `issues`.
+//! The crate does not read the disk and knows neither links between files nor model rules.
+//! An error in one field does not cancel the others: the reasons go into `issues`.
 
 mod description;
 mod fields;

@@ -11,11 +11,11 @@ const attribute = (name: string, type: string, params: Record<string, Value> | n
 const request: ExplainRequest = {
   kind: "object",
   ref: "1111",
-  name: "Сервис",
-  description: "БИЗНЕС-СМЫСЛ",
+  name: "Service",
+  description: "BUSINESS MEANING",
   attributes: [
-    attribute("Код", "integer", { required: scalar("true") }),
-    attribute("Среда", "choice", { values: list(scalar("dev-env"), scalar("prod-env")) }),
+    attribute("Code", "integer", { required: scalar("true") }),
+    attribute("Environment", "choice", { values: list(scalar("dev-env"), scalar("prod-env")) }),
   ],
   uses: [
     { slot: "layout", setting: null, name: "free", params: map({ auto: scalar("grid") }) },
@@ -24,21 +24,21 @@ const request: ExplainRequest = {
   ],
 };
 
-/** Строка объяснения об атрибуте. */
+/** The explanation line about an attribute. */
 const about = (text: string, name: string): string => text.split("\n").find((l) => l.includes(name)) ?? "";
 
-describe("объяснение std", () => {
-  it("explain: текст называет типы, обязательность, раскладку и маршрут", () => {
+describe("std explanation", () => {
+  it("explain: the text names types, requiredness, layout and route", () => {
     const text = std.explain!.explain(request);
-    expect(about(text, "Код")).toMatch(/integer|целое/i);
-    expect(about(text, "Код")).toMatch(/обязател/i);
-    expect(about(text, "Код")).not.toMatch(/необязател/i);
-    expect(about(text, "Среда")).toMatch(/необязател/i);
+    expect(about(text, "Code")).toMatch(/integer|whole number/i);
+    expect(about(text, "Code")).toMatch(/required/i);
+    expect(about(text, "Code")).not.toMatch(/optional/i);
+    expect(about(text, "Environment")).toMatch(/optional/i);
     expect(text).toContain("dev-env");
     expect(text).toContain("prod-env");
     for (const name of ["free", "avoid", "card"]) expect(text).toContain(name);
-    expect(text).toMatch(/сетк|grid/i);
-    expect(text).not.toContain("БИЗНЕС-СМЫСЛ");
+    expect(text).toMatch(/grid/i);
+    expect(text).not.toContain("BUSINESS MEANING");
 
     const names = [
       ...Object.keys(std.valueTypes!), ...Object.keys(std.layouts!),
@@ -48,7 +48,7 @@ describe("объяснение std", () => {
       "avoid", "boolean", "card", "choice", "date", "free", "integer", "number", "orthogonal", "straight", "string",
     ]);
     for (const name of names) {
-      expect(readme, `раздел README о ${name}`).toMatch(new RegExp(`^#{2,}[^\\n]*\\b${name}\\b`, "m"));
+      expect(readme, `README section about ${name}`).toMatch(new RegExp(`^#{2,}[^\\n]*\\b${name}\\b`, "m"));
     }
     expect(std.api).toBe(1);
     expect(std.lineViews).toBeUndefined();

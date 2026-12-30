@@ -12,15 +12,15 @@ function expectNoOverlap(boxes: Box[]): void {
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
 }
 
-/** Центры идут строго по возрастанию вдоль одной из осей: слои по порядку ends. */
+/** Centers go strictly ascending along one of the axes: layers in the order of ends. */
 function expectLayers(boxes: Box[]): void {
   const along = (center: (b: Box) => number): boolean =>
     boxes.every((b, i) => i === 0 || center(b) > center(boxes[i - 1]!));
   expect(along((b) => b.x + b.width / 2) || along((b) => b.y + b.height / 2), JSON.stringify(boxes)).toBe(true);
 }
 
-describe("раскладка free", () => {
-  it("free layout: заданные места не двигаются, остальные расставлены", () => {
+describe("free layout", () => {
+  it("free layout: given places do not move, the rest are arranged", () => {
     const chain = [child("a"), child("b"), child("c")];
     const links: [string, string][] = [["a", "b"], ["b", "c"]];
     const layered = arrange(layoutRequest(chain, links));
@@ -28,7 +28,7 @@ describe("раскладка free", () => {
     expectNoOverlap(layered.boxes);
     expect(layered.boxes.map((b) => [b.width, b.height])).toEqual([[160, 64], [160, 64], [160, 64]]);
 
-    // Кольцо размыкается на последней связи: слои те же, что у цепочки.
+    // The cycle is broken at the last link: the layers are the same as for a chain.
     const ring = arrange(layoutRequest(chain, [...links, ["c", "a"]]));
     expect(ring.boxes).toEqual(layered.boxes);
 
@@ -40,7 +40,7 @@ describe("раскладка free", () => {
     const forcedGrid = arrange(layoutRequest(chain, links, map({ auto: scalar("grid") })));
     expect(forcedGrid.boxes).toEqual(arrange(layoutRequest(chain)).boxes);
 
-    // Object без связей ставятся сеткой и тогда, когда у соседей связи есть.
+    // Objects without links are put in a grid even when the neighbours have links.
     const mixed = arrange(layoutRequest(
       [child("a"), child("b"), child("c"), child("d"), child("e"), child("f")], [["a", "b"]],
     ));
@@ -50,7 +50,7 @@ describe("раскладка free", () => {
     expect(new Set(alone.map((b) => b.x)).size).toBe(2);
     expect(new Set(alone.map((b) => b.y)).size).toBe(2);
 
-    // Координаты с шагом 0,01; содержимое при этом не урезается.
+    // Coordinates with a step of 0.01; the content is not cut by that.
     const rounded = arrange(layoutRequest([
       child("a", { place: place(1.234, 2.345678) }),
       child("b", { content: { width: 200.001, height: 70.004 } }),
@@ -59,7 +59,7 @@ describe("раскладка free", () => {
     expect(rounded.boxes[0]!.y).toBe(2.35);
     expect([rounded.boxes[1]!.width, rounded.boxes[1]!.height]).toEqual([200.01, 70.01]);
 
-    // Заданное место не двигается, даже если это место, куда встал бы другой; занятое обходится.
+    // A given place does not move, even if another would have taken it; an occupied one is avoided.
     const taken = layered.boxes[0]!;
     const placed = arrange(layoutRequest(
       [child("a"), child("b"), child("c"), child("fixed", { place: place(taken.x, taken.y) })], links,
@@ -76,7 +76,7 @@ describe("раскладка free", () => {
     ]));
     expect(sized.boxes.map((b) => [b.width, b.height])).toEqual([[200, 100], [300, 120], [250, 90]]);
 
-    // Место родителя вмещает всех детей.
+    // The parent's room holds all children.
     for (const result of [layered, grid, placed, far, sized]) {
       for (const b of result.boxes) {
         expect(result.origin.x + b.x).toBeGreaterThanOrEqual(0);
@@ -86,7 +86,7 @@ describe("раскладка free", () => {
       }
     }
 
-    // Ширина до измерения: автор, описание, 160.
+    // Width before measuring: the author's, the description's, 160.
     expect(std.layouts!.free!.childWidths([
       { size: size(300, 120), defaultSize: { width: 200, height: 100 }, params: null },
       { size: null, defaultSize: { width: 200, height: 100 }, params: null },
@@ -95,21 +95,21 @@ describe("раскладка free", () => {
 
     const problems = std.layouts!.free!.checkPlaces([
       { place: place(1, 2), size: size(10, 10), params: null },
-      { place: scalar("слева"), size: null, params: null },
-      // Параметры другой раскладки рядом с понятными — тоже предупреждение.
+      { place: scalar("left"), size: null, params: null },
+      // Parameters of another layout next to understood ones are a warning too.
       { place: map({ x: scalar("1"), y: scalar("2"), lane: scalar("3") }), size: null, params: null },
       { place: null, size: map({ width: scalar("10"), height: scalar("10"), span: scalar("2") }), params: null },
     ]);
     expect(problems.map((p) => p.index)).toEqual([1, 2, 3]);
   });
 
-  it("free layout: пустой контейнер и крайние числа", () => {
-    // Пустой контейнер: координата начала тоже с шагом 0,01, заголовок не урезается.
+  it("free layout: an empty container and extreme numbers", () => {
+    // Empty container: the origin coordinate also has a step of 0.01, the header is not cut.
     const empty = arrange({ ...layoutRequest([]), header: { width: 160, height: 64.234 } });
     expect(empty.origin).toEqual({ x: 0, y: 64.24 });
     expect(empty.content).toEqual({ width: 160, height: 64.24 });
 
-    // Самое малое превышение содержимым не урезается.
+    // The smallest excess of the content is not cut off.
     const [tight] = arrange(layoutRequest([child("a", { content: { width: 160.000000001, height: 64 } })])).boxes;
     expect([tight!.width, tight!.height]).toEqual([160.01, 64]);
     const [finest] = arrange(layoutRequest([
@@ -120,11 +120,11 @@ describe("раскладка free", () => {
     expect(wide.content.width).toBe(500.01);
     const titled = arrange({ ...layoutRequest([child("a")]), header: { width: 500.0000000000001, height: 24 } });
     expect(titled.content.width).toBe(500.01);
-    // Суммы собственных координат std шаг не прибавляют.
+    // The step is not added to sums of std's own coordinates.
     const summed = arrange(layoutRequest([child("a", { place: place(0.1, 0), size: size(200.2, 64) })]));
     expect(summed.content.width).toBe(232.3);
 
-    // Любое конечное число больше нуля понято, и коробка не меньше заданного.
+    // Any finite number above zero is understood, and the box is not smaller than the given one.
     const sizes = [
       5e-324, 0.000001, 160.0000000000001, 90071992547409.93, 100000000000000, 123456789012345.67,
       1000000000000001, 1e307, Number.MAX_VALUE,
@@ -135,11 +135,11 @@ describe("раскладка free", () => {
       const [sized] = arrange(layoutRequest([child("a", authored)])).boxes;
       expect(sized!.width, String(written)).toBeGreaterThanOrEqual(written);
       expect(sized!.height, String(written)).toBeGreaterThanOrEqual(written);
-      // Целое число остаётся собой.
+      // A whole number stays itself.
       if (Number.isInteger(written) && written > 160) expect([sized!.width, sized!.height]).toEqual([written, written]);
     }
 
-    // Крайние числа в местах и суммах не выводят ответ за конечные.
+    // Extreme numbers in places and sums do not take the answer beyond finite ones.
     const far = { place: place(1e307, -1e15), size: null, params: null };
     expect(std.layouts!.free!.checkPlaces([far])).toEqual([]);
     const [placed] = arrange(layoutRequest([child("a", far)])).boxes;
@@ -153,7 +153,7 @@ describe("раскладка free", () => {
     const answered = [...extreme.boxes, extreme.origin, extreme.content].flatMap((part) => Object.values(part));
     expect(answered.filter((value) => !Number.isFinite(value))).toEqual([]);
 
-    // Не число, не больше нуля и не конечное не понято: замечание и размер по умолчанию.
+    // A non-number, not above zero or not finite is not understood: a finding and the default size.
     const invalid = ["abc", "0", "-1", "1e400"].map((written) => ({
       place: null, size: map({ width: scalar(written), height: scalar("64") }), params: null,
     }));
@@ -161,13 +161,13 @@ describe("раскладка free", () => {
     const widths = arrange(layoutRequest(invalid.map((over, n) => child(`n${n}`, over)))).boxes.map((b) => b.width);
     expect(widths).toEqual([160, 160, 160, 160]);
 
-    // Крайний размер из описания не делает ответ нечисловым.
+    // An extreme size from a description does not make the answer non-numeric.
     const described = arrange(layoutRequest([child("a", { defaultSize: { width: 1e307, height: 64 } })]));
     expect(Number.isFinite(described.boxes[0]!.width)).toBe(true);
     expect(Number.isFinite(described.content.width)).toBe(true);
   });
 
-  it("free layout: занятое место не отдаётся у края конечных чисел", () => {
+  it("free layout: an occupied place is not given out at the edge of finite numbers", () => {
     const at = (x: number, y: number, width: number, height: number) => ({ place: place(x, y), size: size(width, height) });
     const answer = (children: ReturnType<typeof child>[]): Box[] => {
       const result = arrange(layoutRequest(children));
@@ -177,30 +177,30 @@ describe("раскладка free", () => {
       return result.boxes;
     };
 
-    // Низ занятой коробки вышел за конечные числа: место ищется по другой оси, авторское не двигается.
+    // The bottom of the occupied box went beyond finite numbers: a place is searched along the other axis, the author's does not move.
     const [fixed, moved] = answer([
       child("a", at(0, 1e308, 160, 1e308)), child("b", { size: size(160, 1.5e308) }),
     ]);
     expect(fixed).toEqual({ x: 0, y: 1e308, width: 160, height: 1e308 });
     expect(moved).toEqual({ x: 200, y: 0, width: 160, height: 1.5e308 });
 
-    // То же, когда за конечные числа вышел правый край.
+    // The same when the right edge went beyond finite numbers.
     answer([child("a", at(1e308, 0, 1e308, 160)), child("b", { size: size(1.5e308, 160) })]);
 
-    // Несколько занятых больших коробок проходятся все.
+    // Several occupied large boxes are all passed.
     const past = answer([
       child("a", at(0, 1e308, 160, 1e308)), child("c", at(200, 1e308, 160, 1e308)),
       child("d", at(400, 1e308, 160, 1e308)), child("b", { size: size(160, 1.5e308) }),
     ]);
     expect(past[3]).toEqual({ x: 600, y: 0, width: 160, height: 1.5e308 });
 
-    // Вниз и вправо дальше конечных чисел: свободное место есть с другой стороны.
+    // Down and right are beyond finite numbers: there is free room on the other side.
     const [, back] = answer([
       child("a", at(1e308, 1e308, 1e308, 1e308)), child("b", { size: size(1.5e308, 1.5e308) }),
     ]);
     expect([back!.width, back!.height]).toEqual([1.5e308, 1.5e308]);
 
-    // Под очень высокой коробкой высота 64 неразличима: такое место свело бы две коробки в одно.
+    // Under a very tall box a height of 64 is indistinguishable: such a place would merge two boxes into one.
     const beside = answer([child("a", at(0, 0, 1000, 1e308)), child("b"), child("c"), child("d"), child("e")]);
     expect(new Set(beside.map((b) => `${b.x} ${b.y}`)).size).toBe(5);
   });

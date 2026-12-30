@@ -1,4 +1,4 @@
-//! Файл описания из `objects/`, `relations/`, `layers/`.
+//! Description file from `objects/`, `relations/`, `layers/`.
 
 use crate::fields::{Fields, Issues, element_root, text};
 use crate::types::{Id, Kind, Node, Parsed, PluginRef, Spanned, TypeRef};
@@ -26,7 +26,7 @@ pub struct SizeDecl {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Description {
     pub id: Spanned<Id>,
-    /// Пустой текст, когда имени нет или оно негодно.
+    /// Empty text when the name is absent or invalid.
     pub name: Spanned<String>,
     pub description: Option<Spanned<String>>,
     pub extends: Option<Spanned<TypeRef>>,
@@ -110,7 +110,7 @@ fn attributes(fields: &mut Fields, issues: &mut Issues) -> Vec<AttributeDecl> {
         .into_iter()
         .filter_map(|node| {
             let mut item = Fields::of(node, "attributes", issues)?;
-            // Негодное имя называет проверка модели: `attribute-name-invalid`.
+            // An invalid name is reported by the model check: `attribute-name-invalid`.
             let name = item.required("name", issues, text);
             let description = item.text("description", issues, text);
             let r#type = item.plugin("type", issues);

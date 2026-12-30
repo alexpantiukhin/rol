@@ -1,5 +1,5 @@
-# Профиль Al.LocalRunner: все проверки проекта одним заказом.
-# local и shared — по рабочему дереву (Windows); lan и remote — код берётся с GitHub по аргументу ref.
+# Al.LocalRunner profile: all project checks in one order.
+# local and shared use the working tree (Windows); for lan and remote the code is fetched from GitHub by the ref argument.
 
 [profile.check]
 zones = ["local", "shared", "lan", "remote"]

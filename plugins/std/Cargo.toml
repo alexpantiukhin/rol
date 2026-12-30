@@ -1,6 +1,6 @@
 [package]
 name = "rol-std"
-description = "Файлы плагина std для встраивания в программу"
+description = "Files of the std plugin for embedding into a program"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

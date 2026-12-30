@@ -1,82 +1,82 @@
 # std
 
-Предустановленный плагин ROL: базовые типы значений, свободная раскладка, маршруты и вид-карточка.
+The preinstalled ROL plugin: basic value types, free layout, routes and a card view.
 
-## Типы значений
+## Value types
 
-Атрибут получает тип ссылкой `std@1.0/<имя>`. Каждый тип понимает `params: { required: true }`: без значения или с пустым значением атрибут получает замечание. Без `required` незаполненное значение подходит. Незнакомый ключ в `params` или негодное его значение — замечание к каждому значению атрибута.
+An attribute gets a type by the reference `std@1.0/<name>`. Each type understands `params: { required: true }`: without a value or with an empty value the attribute gets a finding. Without `required` an unfilled value fits. An unknown key in `params` or an invalid value of it is a finding on every value of the attribute.
 
 ```yaml
 attributes:
-  - name: Порт
+  - name: Port
     type: { use: std@1.0/integer, params: { required: true } }
 ```
 
 ### string
 
-Любое одиночное значение, в том числе число без кавычек. Список и отображение не подходят.
+Any single value, including a number without quotes. A list and a map do not fit.
 
 ### integer
 
-Целое число: `0`, `42`, `-7`.
+A whole number: `0`, `42`, `-7`.
 
 ### number
 
-Число с точкой в дробной части: `-3.5`, `1.10`.
+A number with a dot before the fraction: `-3.5`, `1.10`.
 
 ### boolean
 
-`true` или `false`.
+`true` or `false`.
 
 ### date
 
-Дата вида `ГГГГ-ММ-ДД`, существующая в календаре: `2028-02-29`.
+A date as `YYYY-MM-DD` that exists in the calendar: `2028-02-29`.
 
 ### choice
 
-Одно значение из списка `values`, регистр различается.
+One value from the `values` list, case-sensitive.
 
 ```yaml
 type: { use: std@1.0/choice, params: { values: [dev, prod] } }
 ```
 
-## Раскладки
+## Layouts
 
 ### free
 
-Заданные места `place: { x, y }` не двигаются. Object без места ставятся слоями по порядку концов связей; кольцо размыкается на последней связи. Object без связей ставятся сеткой под слоями; с `params: { auto: grid }` сеткой ставятся все. Занятые места обходятся.
+Given places `place: { x, y }` do not move. Objects without a place are put in layers in the order of the ends of the links; a cycle is broken at the last link. Objects without links are put in a grid below the layers; with `params: { auto: grid }` all of them go into a grid. Occupied places are avoided.
 
-Ширина — `size` автора, без него из описания, иначе 160; высота так же, без описания — 64. Обе не меньше, чем нужно содержимому. Числа `place` — любые конечные, числа `size` — любые конечные больше нуля, без предела: коробка не меньше заданного. Что не подходит, не понимается — предупреждение и место или размер по умолчанию.
+The width is the author's `size`, without it the one from the description, otherwise 160; the height likewise, without a description 64. Neither is less than the content needs. The numbers of `place` are any finite ones, the numbers of `size` any finite ones above zero, with no limit: the box is not smaller than the given one. What does not fit is not understood: a warning and the default place or size.
 
 ```yaml
 layout: { use: std@1.0/free, params: { auto: grid } }
 ```
 
-## Маршруты
+## Routes
 
-Relation одной пары идут рядом, с самим собой — петля. Точки изгиба проходятся по порядку.
+Relations of one pair go side by side, a Relation with itself is a loop. Bend points are passed in order.
 
 ### straight
 
-Прямые участки между точками.
+Straight segments between the points.
 
 ### orthogonal
 
-Участки под прямыми углами.
+Segments at right angles.
 
 ### avoid
 
-Под прямыми углами в обход чужих элементов; контейнеры концов препятствием не являются. Если обход не найден за отведённое число шагов, линия идёт как `orthogonal`.
+At right angles around foreign elements; the containers of the ends are not obstacles. If no detour is found within the allotted number of steps, the line goes as `orthogonal`.
 
 ```yaml
 route: std@1.0/avoid
 ```
 
-## Виды
+## Views
 
 ### card
 
-Имя экземпляра и имя описания. Значения атрибутов не показываются. Длинный текст переносится, и карточка растёт вниз. Настроек и `params` нет.
+The instance name and the description name. Attribute values are not shown. Long text wraps, and the card grows downwards. It has no settings and no `params`.
 
 ```yaml
 view: std@1.0/card

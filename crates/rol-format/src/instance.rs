@@ -1,4 +1,4 @@
-//! Файл экземпляра из `instances/`.
+//! Instance file from `instances/`.
 
 use crate::fields::{Fields, Issues, element_root, scalar, text};
 use crate::types::{
@@ -6,31 +6,31 @@ use crate::types::{
     is_version,
 };
 
-/// Значения одной группы: `библиотека@версия`, `project` или `own`.
+/// Values of one group: `library@version`, `project` or `own`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValueGroup {
     pub name: Spanned<String>,
-    /// `None` — значения нет.
+    /// `None` means there is no value.
     pub values: Vec<(Spanned<String>, Option<Node>)>,
 }
 
-/// Размещение Object на Layer.
+/// Placement of an Object on a Layer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placement {
     pub id: Spanned<Id>,
     pub variant: u32,
     pub parent: Option<Spanned<VariantRef>>,
-    /// `in` записан, но не по формату: куда вложен вариант, неизвестно.
+    /// `in` is written but malformed: where the variant is nested is unknown.
     pub parent_invalid: bool,
     pub place: Option<Node>,
     pub size: Option<Node>,
     pub view: Vec<(Spanned<String>, Option<Node>)>,
-    /// Номер записи в списке objects, с 1: негодные записи в счёт входят.
+    /// Number of the entry in the objects list, from 1: invalid entries are counted.
     pub entry: u32,
     pub at: Position,
 }
 
-/// Линия Relation на Layer.
+/// Line of a Relation on a Layer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LineDecl {
     pub ends: [Spanned<VariantRef>; 2],
@@ -39,7 +39,7 @@ pub struct LineDecl {
     pub at: Position,
 }
 
-/// Relation на Layer: id или `{ id, lines }`.
+/// Relation on a Layer: id or `{ id, lines }`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RelationEntry {
     pub id: Spanned<Id>,
@@ -49,15 +49,15 @@ pub struct RelationEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Instance {
     pub id: Spanned<Id>,
-    /// Пустой текст, когда имени нет или оно негодно.
+    /// Empty text when the name is absent or invalid.
     pub name: Spanned<String>,
     pub r#type: Option<Spanned<TypeRef>>,
     pub groups: Vec<ValueGroup>,
-    /// Негодный конец остаётся на своём месте без id.
+    /// An invalid end keeps its place without an id.
     pub ends: Option<Spanned<Vec<Spanned<Option<Id>>>>>,
     pub objects: Option<Spanned<Vec<Placement>>>,
     pub relations: Vec<RelationEntry>,
-    /// Ключ relations записан, хотя бы и пустым списком.
+    /// The relations key is written, even if as an empty list.
     pub relations_written: bool,
 }
 
@@ -109,7 +109,7 @@ fn read(mut fields: Fields, issues: &mut Issues) -> Option<Instance> {
                     .map(|(k, v)| (k, (!v.is_null()).then_some(v)))
                     .collect(),
             }),
-            _ => issues.invalid(node.at, format!("«{}»: ожидается отображение", key.value)),
+            _ => issues.invalid(node.at, format!("\"{}\": a map is expected", key.value)),
         }
     }
     Some(Instance {
@@ -168,7 +168,7 @@ fn placement(node: Node, entry: u32, issues: &mut Issues) -> Option<Placement> {
                 .map(|(k, v)| (k, (!v.is_null()).then_some(v)))
                 .collect(),
             _ => {
-                issues.invalid(node.at, "«view»: ожидается отображение");
+                issues.invalid(node.at, "\"view\": a map is expected");
                 Vec::new()
             }
         },
@@ -223,12 +223,12 @@ fn line(node: Node, issues: &mut Issues) -> Option<LineDecl> {
                 .collect();
             let found = <[_; 2]>::try_from(refs).ok().filter(|_| two);
             if found.is_none() {
-                issues.invalid(list.at, "«ends» линии: ожидаются два варианта");
+                issues.invalid(list.at, "\"ends\" of a line: two variants are expected");
             }
             found
         }
         None => {
-            issues.invalid(at, "у линии нет «ends»");
+            issues.invalid(at, "a line has no \"ends\"");
             None
         }
     };

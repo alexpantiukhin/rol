@@ -3,7 +3,7 @@ import type { Params, Value } from "@rol/plugin-api";
 import std from "../std/plugins/std.ts";
 import { list, map, scalar } from "./support/inputs.ts";
 
-/** Номера записей пакета, на которые тип дал замечание. */
+/** Numbers of batch entries the type gave a finding on. */
 function rejected(type: string, values: (Value | null)[], params: Params = null): number[] {
   const problems = std.valueTypes![type]!.check(values.map((value) => ({ value, params })));
   for (const problem of problems) expect(problem.message).not.toBe("");
@@ -15,7 +15,7 @@ const choice = map({ values: list(scalar("dev"), scalar("prod")) });
 const cases: { type: string; params: Params; good: Value[]; bad: Value[] }[] = [
   {
     type: "string", params: null,
-    good: [scalar("имя"), scalar("1234567890"), scalar("true", true)],
+    good: [scalar("name"), scalar("1234567890"), scalar("true", true)],
     bad: [list(scalar("a")), map({ a: scalar("1") })],
   },
   {
@@ -31,7 +31,7 @@ const cases: { type: string; params: Params; good: Value[]; bad: Value[] }[] = [
   {
     type: "boolean", params: null,
     good: [scalar("true"), scalar("false")],
-    bad: [scalar("да"), scalar("2"), list(scalar("true"))],
+    bad: [scalar("yes"), scalar("2"), list(scalar("true"))],
   },
   {
     type: "date", params: null,
@@ -45,29 +45,29 @@ const cases: { type: string; params: Params; good: Value[]; bad: Value[] }[] = [
   },
 ];
 
-describe("типы значений std", () => {
-  it("value types: значение не того вида даёт замечание", () => {
+describe("std value types", () => {
+  it("value types: a value of the wrong sort gives a finding", () => {
     for (const { type, params, good, bad } of cases) {
-      expect(rejected(type, good, params), `годные ${type}`).toEqual([]);
-      expect(rejected(type, bad, params), `негодные ${type}`).toEqual(bad.map((_, index) => index));
-      expect(rejected(type, [good[0]!, bad[0]!, good[0]!], params), `номер в пакете ${type}`).toEqual([1]);
+      expect(rejected(type, good, params), `good ${type}`).toEqual([]);
+      expect(rejected(type, bad, params), `bad ${type}`).toEqual(bad.map((_, index) => index));
+      expect(rejected(type, [good[0]!, bad[0]!, good[0]!], params), `number in the batch ${type}`).toEqual([1]);
     }
   });
 
-  it("value types: required и незнакомый params", () => {
+  it("value types: required and unknown params", () => {
     for (const { type, params, good } of cases) {
       const own: Record<string, Value> = params?.kind === "map" ? Object.fromEntries(params.entries) : {};
       const empty = [null, scalar("", true)];
       const required = map({ ...own, required: scalar("true") });
       expect(rejected(type, empty, required), `required ${type}`).toEqual([0, 1]);
-      expect(rejected(type, [good[0]!], required), `заполненное ${type}`).toEqual([]);
-      expect(rejected(type, empty, params), `без required ${type}`).toEqual([]);
+      expect(rejected(type, [good[0]!], required), `filled ${type}`).toEqual([]);
+      expect(rejected(type, empty, params), `without required ${type}`).toEqual([]);
 
       for (const wrong of [
         map({ ...own, requred: scalar("true") }),
-        map({ ...own, required: scalar("иногда") }),
+        map({ ...own, required: scalar("sometimes") }),
       ]) {
-        expect(rejected(type, [good[0]!, null], wrong), `негодный params ${type}`).toEqual([0, 1]);
+        expect(rejected(type, [good[0]!, null], wrong), `bad params ${type}`).toEqual([0, 1]);
       }
     }
     expect(rejected("choice", [scalar("dev"), null], map({ values: scalar("dev") }))).toEqual([0, 1]);

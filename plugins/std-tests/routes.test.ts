@@ -13,7 +13,7 @@ const outside = (p: Point, b: Box): boolean => !onBorderOrInside(p, b);
 const orthogonal = (points: Point[]): boolean =>
   points.every((p, i) => i === 0 || p.x === points[i - 1]!.x || p.y === points[i - 1]!.y);
 
-/** Проходит ли ломаная через внутренность прямоугольника. */
+/** Whether the polyline goes through the inside of a rectangle. */
 function crosses(points: Point[], b: Box): boolean {
   return points.slice(1).some((end, i) => {
     const start = points[i]!;
@@ -30,8 +30,8 @@ const a = box(0, 0);
 const b = box(400, 0);
 const wall = box(200, -60, 60, 180);
 
-describe("маршруты std", () => {
-  it("routes: линии пары рядом, петля и обход препятствий", () => {
+describe("std routes", () => {
+  it("routes: lines of a pair side by side, a loop and obstacle avoidance", () => {
     for (const name of ["straight", "orthogonal", "avoid"]) {
       const [only] = route(name, routeRequest({ a, b }, [line("1", "a", "b")]));
       expect(only!.length, name).toBeGreaterThanOrEqual(2);
@@ -49,7 +49,7 @@ describe("маршруты std", () => {
       expect(onBorderOrInside(loop!.at(-1)!, a), name).toBe(true);
       expect(loop!.some((p) => outside(p, a)), name).toBe(true);
 
-      // Точки изгиба проходятся по порядку, между ними действует режим.
+      // Bend points are passed in order, the mode applies between them.
       const bends = [{ x: 150, y: 200 }, { x: 300, y: 220 }];
       const [bent] = route(name, routeRequest({ a, b }, [line("1", "a", "b", { bends })]));
       const at = bends.map((bend) => bent!.findIndex((p) => p.x === bend.x && p.y === bend.y));
@@ -66,7 +66,7 @@ describe("маршруты std", () => {
     expect(orthogonal(around!)).toBe(true);
     expect(crosses(around!, wall)).toBe(false);
 
-    // Контейнер конца препятствием не является, чужой элемент внутри него — является.
+    // The container of an end is not an obstacle, a foreign element inside it is.
     const container = box(-40, -100, 340, 260);
     const inner = box(120, -40, 40, 140);
     const [out] = route("avoid", routeRequest(
@@ -76,8 +76,8 @@ describe("маршруты std", () => {
     expect(crosses(out!, inner)).toBe(false);
     expect(onBorderOrInside(out!.at(-1)!, b)).toBe(true);
 
-    // Предел шагов на линию исчерпан — под прямыми углами без обхода. Тот же набор с двумя
-    // изгибами обходится целиком, с двенадцатью — шагов на все участки не хватает.
+    // The step limit per line is exhausted: right angles without a detour. The same set with two
+    // bends is gone around completely, with twelve there are not enough steps for all segments.
     const field: Record<string, Box> = { a: box(0, 0), b: box(1000, 0) };
     for (let i = 0; i < 6; i++) {
       for (let j = 0; j < 7; j++) field[`o${i}-${j}`] = box(150 + i * 140 + j * 7, -300 + j * 80 + i * 5, 60, 40);
@@ -96,18 +96,18 @@ describe("маршруты std", () => {
     expect(limited).toEqual(route("orthogonal", zigzag(12))[0]);
   });
 
-  it("routes: совпавшие концы, изгиб внутри конца, петля с изгибами и пара с общими изгибами", () => {
+  it("routes: coinciding ends, a bend inside an end, a loop with bends and a pair with common bends", () => {
     for (const name of ["straight", "orthogonal", "avoid"]) {
-      // Два Object на одном месте: линия всё равно из двух точек и больше.
+      // Two Objects in one place: the line still has two points or more.
       const [same] = route(name, routeRequest({ a, c: box(0, 0) }, [line("1", "a", "c")]));
       expect(same!.length, name).toBeGreaterThanOrEqual(2);
 
-      // Точка изгиба внутри конца линии не пропадает.
+      // A bend point inside the end of a line is not lost.
       const [inner] = route(name, routeRequest({ a, b }, [line("1", "a", "b", { bends: [{ x: 70, y: 10 }] })]));
       expect(inner, name).toContainEqual({ x: 70, y: 10 });
       expect(onBorderOrInside(inner!.at(-1)!, b), name).toBe(true);
 
-      // Одни и те же изгибы у двух Relation пары: концы линий всё равно идут рядом.
+      // The same bends for two Relations of a pair: the ends of the lines still go side by side.
       const bends = [{ x: 150, y: 30 }, { x: 350, y: 30 }];
       const [first, second] = route(name, routeRequest(
         { a, b }, [line("1", "a", "b", { bends }), line("2", "a", "b", { bends })],
@@ -115,7 +115,7 @@ describe("маршруты std", () => {
       expect(first![0], name).not.toEqual(second![0]);
       expect(first!.at(-1), name).not.toEqual(second!.at(-1));
 
-      // Изгибы в центрах обоих концов: видимый участок между ними всё равно расходится.
+      // Bends in the centers of both ends: the visible part between them still diverges.
       const centers = [{ x: 50, y: 30 }, { x: 450, y: 30 }];
       const centered = route(name, routeRequest(
         { a, b }, [line("1", "a", "b", { bends: centers }), line("2", "a", "b", { bends: centers })],
@@ -123,14 +123,14 @@ describe("маршруты std", () => {
       for (const points of centered) {
         for (const bend of centers) expect(points, name).toContainEqual(bend);
       }
-      // Между изгибами прямой режим даёт один отрезок: развести линии в нём нечем.
+      // Between bends the straight mode gives one segment: there is nothing to separate the lines with.
       if (name !== "straight") {
         for (const points of centered) expect(orthogonal(points), name).toBe(true);
         expect(centered[0], name).not.toEqual(centered[1]);
       }
     }
 
-    // Последний участок входит в высокий конец сбоку и не идёт назад по предыдущему.
+    // The last segment enters a tall end from the side and does not go back along the previous one.
     const turned = routeRequest(
       { a, tall: box(600, 80, 160, 200) },
       [line("1", "a", "tall", { bends: [{ x: 300, y: 30 }, { x: 300, y: 220 }] })],
@@ -139,7 +139,7 @@ describe("маршруты std", () => {
       [{ x: 100, y: 30 }, { x: 300, y: 30 }, { x: 300, y: 220 }, { x: 600, y: 220 }],
     );
 
-    // Участки петли между точками изгиба тоже обходят чужой элемент.
+    // Loop segments between bend points also go around a foreign element.
     const obstacle = box(150, 60, 60, 40);
     const bends = [{ x: 180, y: 30 }, { x: 180, y: 130 }];
     const [loop] = route("avoid", routeRequest({ a, obstacle }, [line("1", "a", "a", { bends })]));
@@ -148,8 +148,8 @@ describe("маршруты std", () => {
     for (const bend of bends) expect(loop).toContainEqual(bend);
   });
 
-  it("routes: координаты с шагом 0,01 и далёкий элемент не мешает", () => {
-    // std округляет координаты до 0,01.
+  it("routes: coordinates with a step of 0.01 and a distant element does not interfere", () => {
+    // std rounds coordinates to 0.01.
     const slanted = routeRequest({ a, b: box(401, 173) }, [line("1", "a", "b")]);
     for (const name of ["straight", "orthogonal", "avoid"]) {
       for (const p of route(name, slanted)[0]!) {
@@ -157,7 +157,7 @@ describe("маршруты std", () => {
       }
     }
 
-    // Элемент на очень большой координате: маршрут строится, и тот же, что без него.
+    // An element at a very large coordinate: the route is built, and it is the same as without it.
     const blocked = routeRequest({ a, b, wall }, [line("1", "a", "b")]);
     const far = routeRequest({ a, b, wall, far: box(1e20, 0) }, [line("1", "a", "b")]);
     expect(route("avoid", far)).toEqual(route("avoid", blocked));

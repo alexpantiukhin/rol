@@ -1,4 +1,4 @@
-//! Дерево значений с местами поверх событий `saphyr-parser`.
+//! Tree of values with positions on top of `saphyr-parser` events.
 
 use std::collections::HashSet;
 
@@ -6,9 +6,9 @@ use saphyr_parser::{Event, Parser, ScalarStyle, Span};
 
 use crate::types::{Issue, IssueCode, Node, NodeValue, Position, Spanned};
 
-/// Предел размера файла.
+/// File size limit.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// Предел вложенности YAML.
+/// YAML nesting limit.
 pub const MAX_DEPTH: usize = 64;
 
 enum Frame {
@@ -44,17 +44,17 @@ fn start(span: Span) -> Position {
     position(span.start.line(), span.start.col())
 }
 
-/// Разбирает один документ YAML. `Ok(None)` — документ пуст.
+/// Parses one YAML document. `Ok(None)` means the document is empty.
 pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
     if bytes.len() > MAX_BYTES {
-        return Err(unreadable(Position::START, "файл больше 64 МБ"));
+        return Err(unreadable(Position::START, "the file is larger than 64 MB"));
     }
     let text = std::str::from_utf8(bytes).map_err(|error| {
         let valid = &bytes[..error.valid_up_to()];
         let line = valid.iter().filter(|b| **b == b'\n').count() + 1;
         let tail = valid.rsplit(|b| *b == b'\n').next().unwrap_or_default();
         let column = String::from_utf8_lossy(tail).chars().count();
-        unreadable(position(line, column), "файл не в UTF-8")
+        unreadable(position(line, column), "the file is not UTF-8")
     })?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
 
@@ -67,7 +67,7 @@ pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
             let marker = error.marker();
             unreadable(
                 position(marker.line(), marker.col()),
-                format!("это не YAML: {}", error.info()),
+                format!("this is not YAML: {}", error.info()),
             )
         })?;
         let at = start(span);
@@ -78,12 +78,12 @@ pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
                     return Err(issue(
                         IssueCode::MultipleElements,
                         at,
-                        "в файле больше одного документа YAML",
+                        "more than one YAML document in the file",
                     ));
                 }
                 continue;
             }
-            Event::Alias(_) => return Err(unreadable(at, "алиасы YAML запрещены")),
+            Event::Alias(_) => return Err(unreadable(at, "YAML aliases are forbidden")),
             Event::Scalar(text, style, anchor, tag) => {
                 forbid(anchor, tag.is_some(), at)?;
                 Node {
@@ -116,11 +116,11 @@ pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
                     at,
                 },
                 Some(Frame::Map { entries, at, .. }) => Node {
-                    // У блочного отображения событие начала стоит на первом ключе.
+                    // For a block mapping the start event is at the first key.
                     value: NodeValue::Map(entries),
                     at,
                 },
-                None => return Err(unreadable(at, "это не YAML")),
+                None => return Err(unreadable(at, "this is not YAML")),
             },
             _ => continue,
         };
@@ -133,10 +133,10 @@ pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
                 Some(key) => entries.push((key, node)),
                 None => {
                     let NodeValue::Scalar { text, .. } = node.value else {
-                        return Err(unreadable(node.at, "ключ отображения — не скаляр"));
+                        return Err(unreadable(node.at, "a mapping key is not a scalar"));
                     };
                     if !seen.insert(text.clone()) {
-                        return Err(unreadable(node.at, format!("ключ «{text}» повторяется")));
+                        return Err(unreadable(node.at, format!("key \"{text}\" is repeated")));
                     }
                     *key = Some(Spanned {
                         value: text,
@@ -151,17 +151,17 @@ pub fn parse_tree(bytes: &[u8]) -> Result<Option<Node>, Issue> {
 
 fn forbid(anchor: usize, tagged: bool, at: Position) -> Result<(), Issue> {
     if anchor != 0 {
-        return Err(unreadable(at, "якоря YAML запрещены"));
+        return Err(unreadable(at, "YAML anchors are forbidden"));
     }
     if tagged {
-        return Err(unreadable(at, "теги YAML запрещены"));
+        return Err(unreadable(at, "YAML tags are forbidden"));
     }
     Ok(())
 }
 
 fn push(stack: &mut Vec<Frame>, frame: Frame, at: Position) -> Result<(), Issue> {
     if stack.len() >= MAX_DEPTH {
-        return Err(unreadable(at, "вложенность YAML больше 64"));
+        return Err(unreadable(at, "YAML nesting is deeper than 64"));
     }
     stack.push(frame);
     Ok(())

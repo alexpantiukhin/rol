@@ -1,4 +1,4 @@
-// Прямые и прямоугольные линии: общая геометрия маршрутов.
+// Straight and right-angle lines: the common geometry of routes.
 import type { Box, Point, Route, RouteLine, RouteRequest } from "@rol/plugin-api";
 import { round } from "./params.ts";
 
@@ -9,10 +9,10 @@ export interface Ends {
   line: RouteLine;
   from: Box;
   to: Box;
-  /** Начало и конец внутри своих элементов; у соседних линий одной пары сдвинуты. */
+  /** Start and end inside their elements; shifted for neighbouring lines of one pair. */
   start: Point;
   end: Point;
-  /** Номер линии среди линий той же пары. */
+  /** Number of the line among the lines of the same pair. */
   rank: number;
 }
 
@@ -30,7 +30,7 @@ export function ends(request: RouteRequest): Ends[] {
     used.set(key, rank + 1);
     const from = boxes.get(line.from)!;
     const to = boxes.get(line.to)!;
-    // Сдвиг поперёк направления пары, одного и того же для обоих порядков концов.
+    // Shift across the direction of the pair, the same one for both orders of the ends.
     const [a, b] = line.from < line.to ? [center(from), center(to)] : [center(to), center(from)];
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const room = Math.min(from.width, from.height, to.width, to.height) * 0.8;
@@ -43,7 +43,7 @@ export function ends(request: RouteRequest): Ends[] {
   });
 }
 
-/** Петля Relation с самим собой: справа и сверху элемента. */
+/** Loop of a Relation with itself: to the right and above the element. */
 export function loop(box: Box, bends: Point[], rank: number): Point[] {
   const out = LOOP * (rank + 1);
   const { x, y } = center(box);
@@ -61,7 +61,7 @@ export function loop(box: Box, bends: Point[], rank: number): Point[] {
 const inside = (p: Point, box: Box): boolean =>
   p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
 
-/** Точка выхода отрезка из элемента: from внутри, to снаружи. */
+/** Exit point of a segment from an element: from inside, to outside. */
 function exit(from: Point, to: Point, box: Box): Point {
   const along = (start: number, stop: number, low: number, high: number): number =>
     stop > high ? (high - start) / (stop - start) : stop < low ? (low - start) / (stop - start) : 1;
@@ -74,7 +74,7 @@ function exit(from: Point, to: Point, box: Box): Point {
 
 const isBend = (p: Point, bends: Point[]): boolean => bends.some((b) => b.x === p.x && b.y === p.y);
 
-/** Убирает участок от начала ломаной до границы элемента; точка изгиба внутри него остаётся. */
+/** Removes the part from the start of the polyline to the element border; a bend point inside it stays. */
 function trim(points: Point[], box: Box, bends: Point[]): Point[] {
   const first = points.findIndex((p) => !inside(p, box));
   if (first <= 0) return points;
@@ -83,7 +83,7 @@ function trim(points: Point[], box: Box, bends: Point[]): Point[] {
   return [exit(points[first - 1]!, points[first]!, box), ...points.slice(first)];
 }
 
-/** Обрезает по границам концов и округляет; точек всегда не меньше двух, даже у совпавших концов. */
+/** Clips at the borders of the ends and rounds; there are always at least two points, even for coinciding ends. */
 export function clip(points: Point[], from: Box, to: Box, bends: Point[]): Point[] {
   const cut = trim(trim(points, from, bends).reverse(), to, bends).reverse();
   return rounded(cut.length < 2 ? [cut[0]!, cut[0]!] : cut);
@@ -91,7 +91,7 @@ export function clip(points: Point[], from: Box, to: Box, bends: Point[]): Point
 
 const rounded = (points: Point[]): Point[] => points.map((p) => ({ x: round(p.x), y: round(p.y) }));
 
-/** Убирает повторы и лишние точки прямого участка; точки изгиба автора остаются. */
+/** Removes repeats and extra points of a straight part; the author's bend points stay. */
 function tidy(points: Point[], bends: Point[]): Point[] {
   const out: Point[] = [];
   for (const p of points) {
@@ -107,13 +107,13 @@ function tidy(points: Point[], bends: Point[]): Point[] {
   return out;
 }
 
-/** Идут ли два участка под прямыми углами в противоположные стороны. */
+/** Whether two segments go at right angles in opposite directions. */
 const reverses = (a: Point, b: Point, c: Point): boolean => (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
 
-/** Ломаная под прямыми углами через точки по порядку, обрезанная по границам концов. */
+/** A right-angle polyline through the points in order, clipped at the borders of the ends. */
 export function rectangular(way: Point[], from: Box, to: Box, bends: Point[]): Point[] {
   const points: Point[] = [way[0]!];
-  // Угол крайнего участка внутри конца срезался бы вместе со сдвигом соседних линий пары.
+  // The corner of an outer segment inside an end would be cut off together with the shift of neighbouring lines of the pair.
   const hidden = (corner: Point, i: number): boolean =>
     from !== to && ((i === 1 && inside(corner, from)) || (i === way.length - 1 && inside(corner, to)));
   for (let i = 1; i < way.length; i++) {
@@ -127,7 +127,7 @@ export function rectangular(way: Point[], from: Box, to: Box, bends: Point[]): P
       } else {
         const corner = { x: b.x, y: a.y };
         const other = { x: a.x, y: b.y };
-        // Другой угол не годится, если линия пошла бы назад по соседнему участку.
+        // The other corner does not fit if the line would go backwards along the neighbouring segment.
         const back =
           (i > 1 && reverses(points.at(-2)!, a, other)) ||
           (i < way.length - 1 && reverses(other, b, { x: way[i + 1]!.x, y: b.y }));
@@ -148,8 +148,8 @@ export const straight: Route = {
 };
 
 /**
- * Точки, через которые идёт маршрут под прямыми углами. Если изгибы лежат в обоих концах, всё видимое находится между
- * ними и у линий пары совпало бы: там участок сдвинут так же, как концы, а изгибы по-прежнему проходятся.
+ * Points a right-angle route goes through. If the bends lie in both ends, everything visible is between
+ * them and would coincide for the lines of a pair: there the segment is shifted like the ends, and the bends are still passed.
  */
 export function waypoints({ line, from, to, start, end }: Ends): Point[] {
   const { bends } = line;
@@ -157,7 +157,7 @@ export function waypoints({ line, from, to, start, end }: Ends): Point[] {
   if (line.from === line.to || bends.length < 2 || !inside(bends[0]!, from) || !inside(bends.at(-1)!, to)) return plain;
   const middle = center(from);
   const shift = { x: start.x - middle.x, y: start.y - middle.y };
-  // Первый участок, который выходит из начала и не идёт вдоль самого сдвига.
+  // The first segment that leaves the start and does not go along the shift itself.
   const next = bends.findIndex((bend, i) =>
     i > 0 && !inside(bend, from) && (bend.x - bends[i - 1]!.x) * shift.y !== (bend.y - bends[i - 1]!.y) * shift.x);
   if (next < 0) return plain;

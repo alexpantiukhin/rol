@@ -1,4 +1,4 @@
-// Свободная раскладка: заданные места не двигаются, остальные ставятся слоями или сеткой.
+// Free layout: given places do not move, the rest are put in layers or in a grid.
 import type { Box, Layout, LayoutChild, LayoutRequest, LayoutResult, Point, Problem, Size, Value } from "@rol/plugin-api";
 import { entry, number, onlyKeys, round, roundUp, text } from "./params.ts";
 
@@ -26,27 +26,27 @@ const sizeOf = (child: LayoutChild): Size => ({
 const overlap = (a: Box, b: Box): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/** Сторона неразличима на этой координате: коробка не заняла бы места и слиплась бы с другой. */
+/** The side is indistinguishable at this coordinate: the box would take no room and would merge with another. */
 const absorbed = (from: number, length: number): boolean => length > 0 && from + length === from;
 
 const fits = (box: Box, taken: Box[]): boolean =>
   !absorbed(box.x, box.width) && !absorbed(box.y, box.height) && !taken.some((other) => overlap(box, other));
 
-/** Сдвигает по оси за занятые, пока место не годится; null — дальше по этой оси сдвинуть некуда. */
+/** Shifts along the axis past the occupied ones until the place fits; null means there is nowhere further along this axis. */
 function along(box: Box, taken: Box[], axis: "x" | "y"): Box | null {
   const length = axis === "x" ? "width" : "height";
   let moved = box;
   while (!fits(moved, taken)) {
     const busy = taken.filter((other) => overlap(moved, other));
     const edge = Math.max(...busy.map((other) => other[axis] + other[length])) + GAP;
-    // Край за конечными числами — не место; без занятых он равен -Infinity.
+    // An edge beyond finite numbers is not a place; without occupied ones it equals -Infinity.
     if (!Number.isFinite(edge) || round(edge) <= moved[axis]) return null;
     moved = { ...moved, [axis]: round(edge) };
   }
   return moved;
 }
 
-/** Места у краёв занятых с любой стороны: когда ни вниз, ни вправо свободного нет. */
+/** Places at the edges of occupied ones from any side: when there is no free room below or to the right. */
 function around(box: Box, taken: Box[]): Box | null {
   const spots = (axis: "x" | "y", length: "width" | "height"): number[] => [
     0,
@@ -65,11 +65,11 @@ function around(box: Box, taken: Box[]): Box | null {
   return null;
 }
 
-/** Ближайшее вниз, затем вправо, затем с любой стороны; коробка остаётся на месте, только если свободного нет. */
+/** The nearest down, then right, then from any side; the box stays where it is only if there is no free room. */
 const settle = (box: Box, taken: Box[]): Box =>
   along(box, taken, "y") ?? along(box, taken, "x") ?? around(box, taken) ?? box;
 
-/** Номер слоя каждого ребёнка; кольцо размыкается на связи, последней в стандартном порядке. */
+/** Layer number of each child; a cycle is broken at the link that comes last in the standard order. */
 function layers(count: number, links: [number, number][]): number[] {
   const next: number[][] = Array.from({ length: count }, () => []);
   const reaches = (from: number, to: number): boolean => {
@@ -105,7 +105,7 @@ function layers(count: number, links: [number, number][]): number[] {
   return layer;
 }
 
-/** Места расставляемых детей: столбец слоя слева направо. */
+/** Places of the children being arranged: a column per layer from left to right. */
 function layered(sizes: Size[], layer: number[]): Point[] {
   const widths: number[] = [];
   sizes.forEach((size, i) => (widths[layer[i]!] = Math.max(widths[layer[i]!] ?? 0, size.width)));
@@ -133,7 +133,7 @@ function grid(sizes: Size[]): Point[] {
   return sizes.map((_, i) => ({ x: (i % columns) * width, y: tops[Math.floor(i / columns)]! }));
 }
 
-/** Связанные — слоями, Object без связей — сеткой под ними. */
+/** Linked ones go in layers, Objects without links in a grid below them. */
 function automatic(sizes: Size[], linked: boolean[], links: [number, number][]): Point[] {
   const layer = layers(sizes.length, links);
   const joined = sizes.flatMap((_, i) => (linked[i] ? [i] : []));
@@ -164,7 +164,7 @@ function arrange(request: LayoutRequest): LayoutResult {
     return a === undefined || b === undefined || a === b ? [] : [[a, b]];
   });
   const freeSizes = free.map((i) => sizes[i]!);
-  // Связь с поставленным по месту тоже связь.
+  // A link to one placed by its place is a link too.
   const ends = new Set(request.links.flatMap(([from, to]) => (from === to ? [] : [from, to])));
   const linked = free.map((i) => ends.has(children[i]!.key));
   const byGrid = text(entry(request.params, "auto")) === "grid";
@@ -180,7 +180,7 @@ function arrange(request: LayoutRequest): LayoutResult {
   }
   const least = (pick: (box: Box) => number): number => boxes.reduce((m, box) => Math.min(m, pick(box)), 0);
   const most = (pick: (box: Box) => number): number => boxes.reduce((m, box) => Math.max(m, pick(box)), 0);
-  // Суммы своих координат уже кратны 0,01 — округляется только хвост дроби; вверх идёт заголовок.
+  // Sums of own coordinates are already multiples of 0.01: only the tail of the fraction is rounded; the header goes up.
   const origin = {
     x: round(PADDING - least((b) => b.x)),
     y: round(roundUp(header.height) + PADDING - least((b) => b.y)),
@@ -198,12 +198,12 @@ export const free: Layout = {
     const problems: Problem[] = [];
     batch.forEach(({ place, size }, index) => {
       if (place !== null && (fixedPlace(place) === null || !onlyKeys(place, ["x", "y"]))) {
-        problems.push({ index, message: "place не понят: ожидается { x, y } с числами" });
+        problems.push({ index, message: "place not understood: expected { x, y } with numbers" });
       } else if (
         size !== null &&
         (side(size, "width") === null || side(size, "height") === null || !onlyKeys(size, ["width", "height"]))
       ) {
-        problems.push({ index, message: "size не понят: ожидается { width, height } с числами больше нуля" });
+        problems.push({ index, message: "size not understood: expected { width, height } with numbers greater than zero" });
       }
     });
     return problems;

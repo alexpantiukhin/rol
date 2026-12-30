@@ -1,8 +1,8 @@
-//! Общие типы формата: места, значения, ссылки и причины.
+//! Common types of the format: positions, values, references and reasons.
 
 use std::fmt;
 
-/// Место в тексте: строка и колонка с 1, колонка в символах.
+/// Position in the text: line and column from 1, column in characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Position {
     pub line: u32,
@@ -13,14 +13,14 @@ impl Position {
     pub(crate) const START: Position = Position { line: 1, column: 1 };
 }
 
-/// Значение вместе с местом, где оно записано.
+/// A value with the position where it is written.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spanned<T> {
     pub value: T,
     pub at: Position,
 }
 
-/// Узел дерева YAML.
+/// Node of a YAML tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub value: NodeValue,
@@ -29,7 +29,7 @@ pub struct Node {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NodeValue {
-    /// Исходный текст скаляра и признак кавычек (или блочной записи).
+    /// Source text of a scalar and whether it is quoted (or in block style).
     Scalar {
         text: String,
         quoted: bool,
@@ -39,14 +39,14 @@ pub enum NodeValue {
 }
 
 impl Node {
-    /// «Значения нет»: `null`, `~` без кавычек или пустое место.
+    /// "No value": `null`, `~` without quotes or an empty place.
     pub fn is_null(&self) -> bool {
         matches!(&self.value, NodeValue::Scalar { text, quoted: false }
             if matches!(text.as_str(), "" | "~" | "null" | "Null" | "NULL"))
     }
 }
 
-/// Причина, по которой файл или поле не прочитаны.
+/// The reason a file or a field was not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IssueCode {
     FileUnreadable,
@@ -57,7 +57,7 @@ pub enum IssueCode {
 }
 
 impl IssueCode {
-    /// Код из findings.md.
+    /// Issue code.
     pub fn as_str(self) -> &'static str {
         match self {
             IssueCode::FileUnreadable => "file-unreadable",
@@ -76,14 +76,14 @@ pub struct Issue {
     pub message: String,
 }
 
-/// Итог разбора: то, что удалось прочитать, и причины.
+/// Result of parsing: what was read and the reasons.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parsed<T> {
     pub value: Option<T>,
     pub issues: Vec<Issue>,
 }
 
-/// Вид описания.
+/// Kind of a description.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
     Object,
@@ -91,7 +91,7 @@ pub enum Kind {
     Layer,
 }
 
-/// GUID в виде 8-4-4-4-12, в нижнем регистре.
+/// GUID in the 8-4-4-4-12 form, lower case.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Id(String);
 
@@ -117,7 +117,7 @@ impl fmt::Display for Id {
     }
 }
 
-/// `[a-z][a-z0-9-]{0,63}`, кроме занятых `project` и `own`.
+/// `[a-z][a-z0-9-]{0,63}`, except the reserved `project` and `own`.
 pub fn is_library_name(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
@@ -127,7 +127,7 @@ pub fn is_library_name(text: &str) -> bool {
         && text != "own"
 }
 
-/// `[0-9A-Za-z][0-9A-Za-z.+-]{0,63}` без `..` и точки в конце.
+/// `[0-9A-Za-z][0-9A-Za-z.+-]{0,63}` without `..` and a trailing dot.
 pub fn is_version(text: &str) -> bool {
     text.chars()
         .next()
@@ -147,7 +147,7 @@ pub fn is_attribute_name(text: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
 }
 
-/// Ссылка на описание: своё — id, библиотечное — `библиотека@версия/id`.
+/// Reference to a description: own is id, a library one is `library@version/id`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TypeRef {
     pub library: Option<(String, String)>,
@@ -182,7 +182,7 @@ impl fmt::Display for TypeRef {
     }
 }
 
-/// Какой плагин и какое имя в нём называет ссылка.
+/// Which plugin and which name in it the reference names.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PluginTarget {
     Library {
@@ -235,7 +235,7 @@ impl fmt::Display for PluginTarget {
     }
 }
 
-/// `std@1.0/integer` или `{ use: …, params: … }`.
+/// `std@1.0/integer` or `{ use: …, params: … }`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginRef {
     pub target: PluginTarget,
@@ -248,7 +248,7 @@ impl fmt::Display for PluginRef {
     }
 }
 
-/// Вариант Object на Layer: `id` или `id/номер`.
+/// Variant of an Object on a Layer: `id` or `id/number`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct VariantRef {
     pub id: Id,

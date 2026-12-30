@@ -1,11 +1,11 @@
-// Вид-карточка: имя экземпляра и имя описания.
+// Card view: instance name and description name.
 import type { View, ViewContent } from "@rol/plugin-api";
 
 const WIDTH = 160;
-/** Знак не шире 20 при шрифте 14 и строке 20: plugin-api.md, «Ширина текста». */
+/** A character is at most 20 wide with font 14 and line 20: plugin-api.md, "Text width". */
 const CHAR = 20;
 const LINE = 20;
-/** Поле и рамка с двух сторон. */
+/** Padding and border on two sides. */
 const FRAME = 2 * (8 + 1);
 
 const css =
@@ -17,7 +17,7 @@ const widthOf = (content: ViewContent): number => Math.max(content.width ?? WIDT
 
 function lines(text: string, width: number): number {
   const fit = Math.floor((width - FRAME) / CHAR);
-  // Переносы — те же, что считает ядро, и возврат каретки.
+  // The same line breaks the core counts, and the carriage return.
   return text.split(/\r\n|[\n\r\v\f\x85\u{2028}\u{2029}]/u).reduce((sum, line) => sum + Math.max(1, Math.ceil([...line].length / fit)), 0);
 }
 
@@ -32,7 +32,7 @@ export const card: View = {
       const height = (lines(content.name, width) + lines(content.typeName, width)) * LINE + FRAME;
       return { width, height };
     }),
-  // Без пробелов между тегами: при pre-wrap они были бы видны.
+  // No spaces between tags: with pre-wrap they would be visible.
   render: (batch) =>
     batch.map((item) =>
       `<div class="card"><div class="name">${escape(item.name)}</div><div class="type">${escape(item.typeName)}</div></div>`),

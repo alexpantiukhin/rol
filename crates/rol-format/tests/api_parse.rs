@@ -1,4 +1,4 @@
-//! Разбор файлов .rol через публичный контракт крейта.
+//! Parsing of .rol files through the public contract of the crate.
 
 use rol_format::{
     Issue, IssueCode, Kind, NodeValue, Position, parse_description, parse_instance, parse_project,
@@ -16,6 +16,7 @@ fn codes(issues: &[Issue]) -> Vec<IssueCode> {
 }
 
 #[test]
+// The description is non-Latin on purpose: non-ASCII text goes through parsing unchanged.
 fn parse_valid_description_yields_fields_with_positions() {
     let text = format!(
         "id: {ID}\nname: service\ndescription: Что это\nown: true\nattributes:\n  - {{ name: port, type: std@1.0/integer }}\nview: std@1.0/card\n"
@@ -24,7 +25,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     let parsed = parse_description(Kind::Object, text.as_bytes());
 
     assert_eq!(parsed.issues, []);
-    let description = parsed.value.expect("описание прочитано");
+    let description = parsed.value.expect("the description is read");
     assert_eq!(description.id.value.as_str(), ID);
     assert_eq!(description.id.at, at(1, 5));
     assert_eq!(description.name.value, "service");
@@ -38,7 +39,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     let attribute = &description.attributes[0];
     assert_eq!(attribute.name.value, "port");
     assert_eq!(attribute.name.at, at(6, 13));
-    let type_ref = attribute.r#type.as_ref().expect("тип атрибута");
+    let type_ref = attribute.r#type.as_ref().expect("attribute type");
     assert_eq!(type_ref.value.to_string(), "std@1.0/integer");
     assert_eq!(
         description.view.map(|v| v.value.to_string()),
@@ -52,7 +53,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     let parsed = parse_instance(text.as_bytes());
 
     assert_eq!(parsed.issues, []);
-    let instance = parsed.value.expect("экземпляр прочитан");
+    let instance = parsed.value.expect("the instance is read");
     assert_eq!(instance.id.value.as_str(), OTHER);
     assert_eq!(instance.name.value, "api");
     let type_ref = instance.r#type.expect("type");
@@ -63,7 +64,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     let values = &instance.groups[0].values;
     assert_eq!(values.len(), 3);
     assert_eq!(values[0].0.value, "port");
-    let port = values[0].1.as_ref().expect("значение port");
+    let port = values[0].1.as_ref().expect("the port value");
     assert_eq!(port.at, at(5, 9));
     assert_eq!(
         port.value,
@@ -75,7 +76,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     let note = values[1]
         .1
         .as_ref()
-        .expect("текст null в кавычках — значение");
+        .expect("the quoted text null is a value");
     assert_eq!(
         note.value,
         NodeValue::Scalar {
@@ -85,7 +86,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     );
     assert!(
         values[2].1.is_none(),
-        "пустое место после двоеточия — значения нет"
+        "an empty place after the colon means no value"
     );
 }
 
@@ -96,62 +97,62 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
         "[".repeat(70),
         "]".repeat(70)
     );
-    // Заполнение одним выделением: поэлементное в отладочной сборке не укладывается в бюджет.
+    // Filled by a single allocation: element by element is too slow in a debug build.
     let head = format!("id: {ID}\nname: a\n# ");
     let mut oversized = vec![b'x'; 64 * 1024 * 1024 + 1];
     oversized[..head.len()].copy_from_slice(head.as_bytes());
     let cases: Vec<(&str, Vec<u8>, IssueCode, Option<u32>)> = vec![
         (
-            "якорь",
+            "anchor",
             format!("id: {ID}\nname: &n a\n").into_bytes(),
             IssueCode::FileUnreadable,
             Some(2),
         ),
         (
-            "алиас",
+            "alias",
             format!("id: {ID}\nname: *n\n").into_bytes(),
             IssueCode::FileUnreadable,
             Some(2),
         ),
         (
-            "тег",
+            "tag",
             format!("id: {ID}\nname: !!str a\n").into_bytes(),
             IssueCode::FileUnreadable,
             Some(2),
         ),
         (
-            "повтор ключа",
+            "repeated key",
             format!("id: {ID}\nname: a\nname: b\n").into_bytes(),
             IssueCode::FileUnreadable,
             Some(3),
         ),
         (
-            "не UTF-8",
+            "not UTF-8",
             b"name: \xff\xfe\n".to_vec(),
             IssueCode::FileUnreadable,
             Some(1),
         ),
         (
-            "не YAML",
+            "not YAML",
             b"name: [a\n".to_vec(),
             IssueCode::FileUnreadable,
             None,
         ),
         (
-            "глубина",
+            "depth",
             deep.into_bytes(),
             IssueCode::FileUnreadable,
             Some(3),
         ),
-        ("размер", oversized, IssueCode::FileUnreadable, Some(1)),
+        ("size", oversized, IssueCode::FileUnreadable, Some(1)),
         (
-            "второй документ",
+            "second document",
             format!("id: {ID}\nname: a\n---\nid: {OTHER}\nname: b\n").into_bytes(),
             IssueCode::MultipleElements,
             None,
         ),
         (
-            "список в корне",
+            "list at the root",
             format!("- id: {ID}\n- id: {OTHER}\n").into_bytes(),
             IssueCode::MultipleElements,
             Some(1),
@@ -163,11 +164,11 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
 
         assert!(
             parsed.value.is_none(),
-            "{case}: элементы в модель не входят"
+            "{case}: elements do not enter the model"
         );
         assert_eq!(codes(&parsed.issues), [code], "{case}");
         let place = parsed.issues[0].at;
-        assert!(place.line >= 1 && place.column >= 1, "{case}: место с 1");
+        assert!(place.line >= 1 && place.column >= 1, "{case}: positions start at 1");
         if let Some(line) = line {
             assert_eq!(place.line, line, "{case}");
         }
@@ -181,14 +182,14 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
 fn parse_invalid_required_field_keeps_rest() {
     let text = format!("id: not-a-guid\nname: a\ntype: {OTHER}\n");
     let parsed = parse_instance(text.as_bytes());
-    assert!(parsed.value.is_none(), "без id файл в модель не входит");
+    assert!(parsed.value.is_none(), "a file without id does not enter the model");
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
     assert_eq!(parsed.issues[0].at, at(1, 5));
 
     let text = format!("id: {ID}\ntype: {OTHER}\nown:\n  note: x\n");
     let parsed = parse_instance(text.as_bytes());
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
-    let instance = parsed.value.expect("без name файл в модели");
+    let instance = parsed.value.expect("a file without name is in the model");
     assert_eq!(instance.name.value, "");
     assert_eq!(
         instance.r#type.map(|t| t.value.to_string()),
@@ -200,18 +201,18 @@ fn parse_invalid_required_field_keeps_rest() {
     let parsed = parse_instance(text.as_bytes());
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
     assert_eq!(parsed.issues[0].at.line, 3);
-    let instance = parsed.value.expect("с негодным type экземпляр в модели");
+    let instance = parsed.value.expect("an instance with an invalid type is in the model");
     assert_eq!(instance.name.value, "a");
     assert!(instance.r#type.is_none());
     assert_eq!(instance.groups.len(), 1);
 
-    let text = format!("id: {ID}\nname: [x]\ndescription: текст\nextends: 5\nmystery: 1\n");
+    let text = format!("id: {ID}\nname: [x]\ndescription: text\nextends: 5\nmystery: 1\n");
     let parsed = parse_description(Kind::Object, text.as_bytes());
-    let description = parsed.value.expect("описание с id читается");
+    let description = parsed.value.expect("a description with id is read");
     assert_eq!(description.name.value, "");
     assert_eq!(
         description.description.map(|d| d.value),
-        Some("текст".to_owned())
+        Some("text".to_owned())
     );
     assert!(description.extends.is_none());
     assert_eq!(
@@ -226,10 +227,10 @@ fn parse_invalid_required_field_keeps_rest() {
 
 #[test]
 fn parse_previous_and_unknown_version_converts_or_rejects() {
-    // Единственная известная версия — 1; прежняя запись без format читается как она.
+    // The only known version is 1; a former entry without format is read as it.
     let parsed = parse_project(b"name: demo\nlibraries:\n  - { name: std, version: '1.0' }\n");
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
-    let project = parsed.value.expect("читается как версия 1");
+    let project = parsed.value.expect("read as version 1");
     assert_eq!(project.format, 1);
     assert_eq!(project.name.map(|n| n.value), Some("demo".to_owned()));
     assert_eq!(project.libraries.len(), 1);
@@ -241,7 +242,7 @@ fn parse_previous_and_unknown_version_converts_or_rejects() {
     for version in ["2", "0"] {
         let parsed = parse_project(format!("format: {version}\nname: demo\n").as_bytes());
 
-        assert!(parsed.value.is_none(), "format {version} отклоняется");
+        assert!(parsed.value.is_none(), "format {version} is rejected");
         assert_eq!(
             codes(&parsed.issues),
             [IssueCode::FormatUnsupported],
@@ -251,7 +252,7 @@ fn parse_previous_and_unknown_version_converts_or_rejects() {
     }
 }
 
-/// Имя и версия становятся частью пути копии `dependencies/name@version`.
+/// Name and version become part of the path of the copy `dependencies/name@version`.
 #[test]
 fn parse_library_name_or_version_leading_out_of_the_folder_is_dropped() {
     let parsed = parse_project(
@@ -259,7 +260,7 @@ fn parse_library_name_or_version_leading_out_of_the_folder_is_dropped() {
     );
 
     assert!(!parsed.issues.is_empty());
-    let project = parsed.value.expect("проект прочитан");
+    let project = parsed.value.expect("the project is read");
     let names: Vec<_> = project
         .libraries
         .iter()
@@ -278,7 +279,7 @@ fn parse_bad_library_entry_is_dropped_whole() {
         codes(&parsed.issues),
         [IssueCode::InvalidStructure, IssueCode::InvalidStructure]
     );
-    let project = parsed.value.expect("проект прочитан");
+    let project = parsed.value.expect("the project is read");
     let names: Vec<_> = project
         .libraries
         .iter()

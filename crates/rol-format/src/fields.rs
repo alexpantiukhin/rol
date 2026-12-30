@@ -1,4 +1,4 @@
-//! Раскладка дерева по полям: ошибка одного поля не отменяет остальные.
+//! Laying the tree out into fields: an error in one field does not cancel the others.
 
 use crate::types::{
     Issue, IssueCode, Node, NodeValue, Parsed, PluginRef, PluginTarget, Position, Spanned,
@@ -26,7 +26,7 @@ impl Issues {
         self.0.push(Issue {
             code: IssueCode::UnknownKey,
             at: key.at,
-            message: format!("незнакомый ключ «{}»", key.value),
+            message: format!("unknown key \"{}\"", key.value),
         });
     }
 
@@ -39,7 +39,7 @@ impl Issues {
     }
 }
 
-/// Отображение, поля которого забирают по одному; остаток — незнакомые ключи.
+/// A map whose fields are taken one by one; what remains are unknown keys.
 pub(crate) struct Fields {
     entries: Vec<Option<(Spanned<String>, Node)>>,
     at: Position,
@@ -57,7 +57,7 @@ impl Fields {
         match node.value {
             NodeValue::Map(entries) => Some(Fields::new(entries, node.at)),
             _ => {
-                issues.invalid(node.at, format!("{what}: ожидается отображение"));
+                issues.invalid(node.at, format!("{what}: a map is expected"));
                 None
             }
         }
@@ -67,7 +67,7 @@ impl Fields {
         self.at
     }
 
-    /// Значение ключа; `null` — то же, что нет ключа.
+    /// Value of a key; `null` is the same as no key.
     pub(crate) fn take(&mut self, name: &str) -> Option<Node> {
         let slot = self
             .entries
@@ -76,7 +76,7 @@ impl Fields {
         slot.take().map(|(_, node)| node).filter(|n| !n.is_null())
     }
 
-    /// Поле есть и не null: годное оно или нет, скажет разбор.
+    /// The field is present and not null: whether it is valid, parsing will tell.
     pub(crate) fn written(&self, name: &str) -> bool {
         self.entries
             .iter()
@@ -94,7 +94,7 @@ impl Fields {
         }
     }
 
-    /// Поле-текст: `convert` отвергает негодное значение.
+    /// Text field: `convert` rejects an invalid value.
     pub(crate) fn text<T>(
         &mut self,
         name: &str,
@@ -105,7 +105,7 @@ impl Fields {
         scalar(node, name, issues, convert)
     }
 
-    /// Обязательное поле-текст.
+    /// Required text field.
     pub(crate) fn required<T>(
         &mut self,
         name: &str,
@@ -115,7 +115,7 @@ impl Fields {
         match self.take(name) {
             Some(node) => scalar(node, name, issues, convert),
             None => {
-                issues.invalid(self.at, format!("нет обязательного поля «{name}»"));
+                issues.invalid(self.at, format!("missing required field \"{name}\""));
                 None
             }
         }
@@ -129,7 +129,7 @@ impl Fields {
                 at: node.at,
             }),
             _ => {
-                issues.invalid(node.at, format!("«{name}»: ожидается список"));
+                issues.invalid(node.at, format!("\"{name}\": a list is expected"));
                 None
             }
         }
@@ -152,7 +152,7 @@ pub(crate) fn scalar<T>(
         _ => None,
     };
     if converted.is_none() {
-        issues.invalid(node.at, format!("«{name}»: негодное значение"));
+        issues.invalid(node.at, format!("\"{name}\": invalid value"));
     }
     converted.map(|value| Spanned { value, at: node.at })
 }
@@ -186,7 +186,7 @@ fn plugin_ref(node: Node, name: &str, issues: &mut Issues) -> Option<Spanned<Plu
     })
 }
 
-/// Корень файла описания или экземпляра: отображение, иначе причина.
+/// Root of a description or instance file: a map, otherwise the reason.
 pub(crate) fn element_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
     let root = match crate::tree::parse_tree(bytes) {
         Ok(root) => root,
@@ -207,13 +207,13 @@ pub(crate) fn element_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> 
             issues.push(Issue {
                 code: IssueCode::MultipleElements,
                 at,
-                message: "в корне список: один файл — один элемент".to_owned(),
+                message: "a list at the root: one file is one element".to_owned(),
             });
             None
         }
         other => {
             let at = other.map_or(Position::START, |n| n.at);
-            issues.invalid(at, "в корне ожидается отображение");
+            issues.invalid(at, "a map is expected at the root");
             None
         }
     }

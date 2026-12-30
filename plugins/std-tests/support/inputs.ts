@@ -1,4 +1,4 @@
-// Построители входов функций std. Тест задаёт только важное для него.
+// Builders of inputs of std functions. A test sets only what matters to it.
 import type {
   Box, LayoutChild, LayoutRequest, Params, RouteLine, RouteRequest, Value, ViewContent, ViewItem,
 } from "@rol/plugin-api";
@@ -32,7 +32,7 @@ export const routeRequest = (
 });
 
 export const viewContent = (name: string, over: Partial<ViewContent> = {}): ViewContent => ({
-  name, typeName: "Сервис", container: false, attributes: {}, settings: {}, params: null, width: null, ...over,
+  name, typeName: "Service", container: false, attributes: {}, settings: {}, params: null, width: null, ...over,
 });
 
 export const viewItem = (content: ViewContent, width: number, height: number): ViewItem => ({

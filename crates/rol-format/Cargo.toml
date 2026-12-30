@@ -1,6 +1,6 @@
 [package]
 name = "rol-format"
-description = "Чтение и разбор файлов .rol"
+description = "Reading and parsing of .rol files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

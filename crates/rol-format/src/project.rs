@@ -1,4 +1,4 @@
-//! `project.rol` и `lock.rol`: читаются по частям.
+//! `project.rol` and `lock.rol`: read part by part.
 
 use crate::fields::{Fields, Issues, scalar, text};
 use crate::types::{
@@ -26,7 +26,7 @@ pub struct LibraryDecl {
     pub source: Option<LibrarySource>,
 }
 
-/// Предел `limits`: измеряемое, наибольшее значение и уровень находки.
+/// A `limits` entry: what is measured, the largest value and the finding level.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LimitDecl {
     pub measure: Spanned<String>,
@@ -39,10 +39,10 @@ pub struct ProjectFile {
     pub format: u32,
     pub name: Option<Spanned<String>>,
     pub libraries: Vec<LibraryDecl>,
-    /// Название реестра и путь его папки.
+    /// Registry name and the path of its folder.
     pub registries: Vec<(Spanned<String>, Spanned<String>)>,
     pub plugin: Option<Spanned<String>>,
-    /// Поле `plugin` записано, но негодно: это не значит, что плагина нет.
+    /// The `plugin` field is written but invalid: this does not mean there is no plugin.
     pub plugin_invalid: bool,
     pub fail_on: Option<Spanned<FailOn>>,
     pub limits: Vec<LimitDecl>,
@@ -61,7 +61,7 @@ pub struct LockFile {
     pub libraries: Vec<LockEntry>,
 }
 
-/// Отображение с знакомой версией формата.
+/// A map with a known format version.
 fn versioned_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
     let root = match crate::tree::parse_tree(bytes) {
         Ok(root) => root,
@@ -77,12 +77,12 @@ fn versioned_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
         }) => Fields::new(entries, at),
         other => {
             let at = other.map_or(Position::START, |n| n.at);
-            issues.invalid(at, "в корне ожидается отображение");
+            issues.invalid(at, "a map is expected at the root");
             return None;
         }
     };
     match fields.take("format") {
-        None => issues.invalid(fields.at(), "нет поля «format»: читается как версия 1"),
+        None => issues.invalid(fields.at(), "no \"format\" field: read as version 1"),
         Some(node) => {
             let known = matches!(&node.value, NodeValue::Scalar { text, .. }
                 if text.parse() == Ok(FORMAT));
@@ -90,7 +90,7 @@ fn versioned_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
                 issues.push(Issue {
                     code: IssueCode::FormatUnsupported,
                     at: node.at,
-                    message: "незнакомая версия формата".to_owned(),
+                    message: "unknown format version".to_owned(),
                 });
                 return None;
             }
@@ -138,7 +138,7 @@ fn project(mut fields: Fields, issues: &mut Issues) -> ProjectFile {
                     }
                 }
             }
-            _ => issues.invalid(node.at, "«registries»: ожидается отображение"),
+            _ => issues.invalid(node.at, "\"registries\": a map is expected"),
         }
     }
     let written = fields.take("plugin");
@@ -167,7 +167,7 @@ fn project(mut fields: Fields, issues: &mut Issues) -> ProjectFile {
     }
 }
 
-/// Файл `.ts` внутри `plugins/`, путь от папки проекта.
+/// A `.ts` file inside `plugins/`, path from the project folder.
 fn plugin_path(value: &str) -> Option<String> {
     let inside = value.starts_with("plugins/")
         && value.ends_with(".ts")
@@ -206,15 +206,15 @@ fn library(node: Node, issues: &mut Issues) -> Option<LibraryDecl> {
     }
     let source = match (registry, git) {
         (Some(_), Some(_)) => {
-            issues.invalid(at, "у библиотеки два источника: registry и git");
+            issues.invalid(at, "a library has two sources: registry and git");
             return None;
         }
         (Some(registry), None) => Some(LibrarySource::Registry(registry.value)),
         (None, Some(git)) => Some(LibrarySource::Git(git.value)),
-        // Без источника живёт только std из поставки; её ли это версия, знает «Библиотеки».
+        // Only the shipped std lives without a source; whether this is its version, "Libraries" knows.
         (None, None) => {
             if name.as_ref().is_some_and(|n| n.value != "std") {
-                issues.invalid(at, "у библиотеки нет источника: registry или git");
+                issues.invalid(at, "a library has no source: registry or git");
                 return None;
             }
             None
@@ -238,7 +238,7 @@ fn limits(fields: &mut Fields, issues: &mut Issues) -> Vec<LimitDecl> {
         return Vec::new();
     };
     let NodeValue::Map(entries) = node.value else {
-        issues.invalid(node.at, "«limits»: ожидается отображение");
+        issues.invalid(node.at, "\"limits\": a map is expected");
         return Vec::new();
     };
     entries
@@ -278,7 +278,7 @@ pub fn parse_lock(bytes: &[u8]) -> Parsed<LockFile> {
                 .filter_map(|node| lock_entry(node, &mut issues))
                 .collect(),
             None => {
-                issues.invalid(fields.at(), "нет списка «libraries»");
+                issues.invalid(fields.at(), "no \"libraries\" list");
                 Vec::new()
             }
         };

@@ -1,187 +1,187 @@
-# Контракт: формат файлов проекта
+# Contract: project file format
 
-Версия формата: `1`.
+Format version: `1`.
 
-## Участники
+## Participants
 
-- Producer: автор и проектировщик, которые правят файлы текстовым редактором; ветки git после слияния. Программа сама пишет только `lock.rol` и папку `dependencies`.
-- Consumer: крейт `rol-format` и программы, читающие проекты ROL (дальше — «программа»). Разбор по этому контракту делает крейт; что программа делает с его результатом — ссылки, модель, находки — здесь названо в той мере, в какой это нужно автору файлов.
+- Producer: the author and the designer who edit files with a text editor; git branches after a merge. The program itself writes only `lock.rol` and the `dependencies` folder.
+- Consumer: the `rol-format` crate and programs that read ROL projects (below, "the program"). The crate does the parsing under this contract; what the program does with the result (references, model, findings) is named here as far as the author of the files needs it.
 
-## Формат
+## Format
 
-Файлы с расширением `.rol` в UTF-8 (BOM и CRLF при чтении допустимы, программа пишет без BOM и с LF). Внутри — один документ YAML 1.2, корень — отображение.
+Files with the `.rol` extension in UTF-8 (BOM and CRLF are accepted when reading, the program writes without BOM and with LF). Inside is one YAML 1.2 document whose root is a map.
 
-| Правило | Почему |
+| Rule | Why |
 |---|---|
-| Якоря, алиасы и теги YAML запрещены, повтор ключа — ошибка файла | Файл из чужого проекта не должен раздуваться в памяти, а ключ — читаться двояко |
-| Скаляр хранится исходным текстом вместе с признаком кавычек; в число или дату его превращает только тот, кто знает смысл поля | `version: 1.10` не должно стать `1.1`; ядро не знает типов значений |
-| Файл больше 64 МБ или вложенностью YAML глубже 64 считается нечитаемым | Предел памяти на недоверенный файл; это не предел размера проекта |
+| YAML anchors, aliases and tags are forbidden, a repeated key is a file error | A file from a foreign project must not blow up in memory, and a key must not be readable in two ways |
+| A scalar is kept as its source text together with the quoting flag; only whoever knows the meaning of the field turns it into a number or a date | `version: 1.10` must not become `1.1`; the core does not know value types |
+| A file larger than 64 MB or with YAML nesting deeper than 64 is considered unreadable | A memory limit for an untrusted file; it is not a limit on project size |
 
-### Значения нет
+### No value
 
-`null`, `Null`, `NULL` и `~` без кавычек и пустое место после двоеточия значат одно: значения нет, как если бы не было и ключа. Так у любого ключа файла: поля, группы, атрибута, настройки. Обязательное поле без значения — ошибка формата. Атрибут без значения — незаполненный: для формата это не ошибка. Требовать значение может только тип атрибута, и тогда находку `value-invalid` даёт [плагин](plugin-api.md#обязательное-значение), одинаково для всех форм отсутствия.
+`null`, `Null`, `NULL` and `~` without quotes and an empty place after a colon mean one thing: there is no value, as if there were no key either. This holds for any key of a file: a field, a group, an attribute, a setting. A required field without a value is a format error. An attribute without a value is unfilled: for the format this is not an error. Only the type of an attribute can require a value, and then the `value-invalid` finding is given by the [plugin](plugin-api.md#required-value), the same for all forms of absence.
 
-- `"null"` в кавычках — текст, `""` — пустой текст: это значения.
-- Запись в файле остаётся как есть.
-- Незнакомый ключ и без значения даёт `unknown-key`: предупреждение относится к ключу.
-- Правило — о значении ключа целиком. Внутри списка или отображения, которое записано в атрибуте, настройке, `place`, `size` или `params`, `null` — обычный скаляр со своим текстом: что он значит, знает плагин.
+- `"null"` in quotes is text, `""` is empty text: these are values.
+- The entry in the file stays as it is.
+- An unknown key gives `unknown-key` even without a value: the warning refers to the key.
+- The rule is about the value of a key as a whole. Inside a list or a map written in an attribute, a setting, `place`, `size` or `params`, `null` is an ordinary scalar with its own text: the plugin knows what it means.
 
-## Папка проекта
+## Project folder
 
-| Путь | Что лежит | В git |
+| Path | What is there | In git |
 |---|---|---|
-| `project.rol` | Главный файл, с него начинается чтение | да |
-| `lock.rol` | Хеши библиотек | да |
-| `relations/`, `objects/`, `layers/` | Описания, по одному в файле; подпапки любые | да |
-| `instances/` | Экземпляры всех трёх видов, по одному в файле; подпапки любые | да |
-| `plugins/` | Код плагина на TypeScript и, если есть, его документация `README.md`; когда проект поставляет плагин | да |
-| `dependencies/` | Копии библиотек | нет |
+| `project.rol` | The main file, reading starts from it | yes |
+| `lock.rol` | Library hashes | yes |
+| `relations/`, `objects/`, `layers/` | Descriptions, one per file; any subfolders | yes |
+| `instances/` | Instances of all three kinds, one per file; any subfolders | yes |
+| `plugins/` | Plugin code in TypeScript and, if there is one, its documentation `README.md`; when the project supplies a plugin | yes |
+| `dependencies/` | Copies of libraries | no |
 
-В системных папках читаются только файлы `*.rol` (в `plugins/` — `*.ts` и `README.md`). Символические ссылки не раскрываются: файл за ссылкой называется нечитаемым.
+In the system folders only `*.rol` files are read (in `plugins/`, `*.ts` and `README.md`). Symbolic links are not followed: a file behind a link is reported as unreadable.
 
-**Документация плагина** — файл `plugins/README.md`: Markdown в UTF-8, до 1 МБ; отдельного ключа для него нет. Он желателен и, когда есть, поставляется вместе с плагином. Файла нет, он пуст или не читается — ни ошибки, ни предупреждения; на запрос программа отвечает, что документации нет, и называет причину. Программа отдаёт текст как есть и ссылок из него не открывает, поэтому всё нужное лежит в этом файле.
+**Plugin documentation** is the file `plugins/README.md`: Markdown in UTF-8, up to 1 MB; there is no separate key for it. It is desirable and, when present, ships with the plugin. If the file is absent, empty or unreadable, there is neither an error nor a warning; on request the program answers that there is no documentation and names the reason. The program returns the text as is and opens no links from it, so everything needed is in this file.
 
-## Общие типы
+## Common types
 
-| Тип | Запись | Правило |
+| Type | Written as | Rule |
 |---|---|---|
-| Id | `5e77c1d2-…` | GUID в виде 8-4-4-4-12; регистр не различается, сравнивается в нижнем |
-| LibraryName | `base` | `[a-z][a-z0-9-]{0,63}`; заняты только `project` и `own` |
-| Version | `1.5` | `[0-9A-Za-z][0-9A-Za-z.+-]{0,63}`, без `..` и точки в конце; сравнивается только на равенство как текст, регистр различается. Под этой же записью версия стоит в имени папки копии |
-| TypeRef | `a1f0…` или `base@1.5/7c21…` | Своё описание — id; библиотечное — `библиотека@версия/id` |
-| PluginRef | `std@1.0/integer` или `{ use: std@1.0/choice, params: {…} }` | `библиотека@версия/имя`; для плагина самого проекта — одно имя; `params` ядро передаёт плагину, не разбирая |
-| VariantRef | `5e77…` или `5e77…/2` | Вариант Object на этом Layer; без номера — с номером 1. Номер у Object повторился — ссылка называет один вариант, первый с этим номером в [стандартном порядке](#стандартный-порядок) |
+| Id | `5e77c1d2-…` | A GUID in the 8-4-4-4-12 form; case is not distinguished, compared in lower case |
+| LibraryName | `base` | `[a-z][a-z0-9-]{0,63}`; only `project` and `own` are reserved |
+| Version | `1.5` | `[0-9A-Za-z][0-9A-Za-z.+-]{0,63}`, without `..` and a trailing dot; compared only for equality as text, case-sensitive. The version stands in the name of the copy folder written the same way |
+| TypeRef | `a1f0…` or `base@1.5/7c21…` | An own description is an id; a library one is `library@version/id` |
+| PluginRef | `std@1.0/integer` or `{ use: std@1.0/choice, params: {…} }` | `library@version/name`; for the plugin of the project itself, the name alone; the core passes `params` to the plugin without parsing them |
+| VariantRef | `5e77…` or `5e77…/2` | A variant of an Object on this Layer; without a number, the one numbered 1. If a number repeats within an Object, the reference names one variant, the first with that number in the [standard order](#standard-order) |
 | AttributeName | `port` | `[A-Za-z][A-Za-z0-9_-]*` |
 
-## Сообщения
+## Messages
 
-### Главный файл `project.rol`
+### Main file `project.rol`
 
-| Поле | Тип | Обязательное | Описание |
+| Field | Type | Required | Description |
 |---|---|:---:|---|
-| `format` | целое | да | Версия формата. Нет поля — ошибка, файл читается как версия 1. Незнакомая версия — ошибка, остальные файлы не разбираются |
-| `name` | LibraryName | да | Название проекта, оно же первая часть типа, когда проект присоединяют |
-| `libraries` | список | нет | Присоединённые библиотеки: `name`, `version` и ровно один источник — `registry` (название) или `git` (адрес). У `std` в версии из поставки источник не нужен |
-| `registries` | название → путь | нет | Путь папки-реестра; относительный отсчитывается от папки проекта |
-| `plugin` | путь | нет | Входной модуль плагина этого проекта: файл `.ts` внутри `plugins/`, путь от папки проекта |
-| `check.failOn` | `error` или `warning` | нет | Что не пропускает CI. По умолчанию `error`; ослабить нельзя |
-| `limits` | измеряемое → `{ max, level }` | нет | Измеряемое: `relationsPerObject`, `elementsPerLayer`, `nestingDepth`, `childrenPerObject`. `level` — `warning` (по умолчанию) или `error` |
+| `format` | integer | yes | Format version. No field is an error, the file is read as version 1. An unknown version is an error, the other files are not parsed |
+| `name` | LibraryName | yes | Name of the project, also the first part of a type when the project is connected |
+| `libraries` | list | no | Connected libraries: `name`, `version` and exactly one source, `registry` (name) or `git` (address). `std` in the shipped version needs no source |
+| `registries` | name → path | no | Path of a registry folder; a relative one is counted from the project folder |
+| `plugin` | path | no | Entry module of the plugin of this project: a `.ts` file inside `plugins/`, path from the project folder |
+| `check.failOn` | `error` or `warning` | no | What CI does not let through. `error` by default; it cannot be loosened |
+| `limits` | measure → `{ max, level }` | no | Measures: `relationsPerObject`, `elementsPerLayer`, `nestingDepth`, `childrenPerObject`. `level` is `warning` (default) or `error` |
 
-Главный файл читается по частям. Он прочитан, если внутри отображение YAML, а версия формата знакома. Негодное поле даёт `invalid-structure` и дальше считается отсутствующим, в том числе `check.failOn`: действует `error`. Исключение — `plugin`: негодное поле не значит, что плагина нет. В `libraries`, `registries` и `limits` отбрасывается только негодная запись, остальные действуют и при проверке, и при восстановлении. Файла нет или он не прочитан — модели нет, и программа завершает работу с проектом ошибкой. `project.rol` библиотеки и `lock.rol` тоже читаются по частям, но открыть проект не мешают, даже если не прочитаны: ошибка попадает в список найденного.
+The main file is read part by part. It is read if there is a YAML map inside and the format version is known. An invalid field gives `invalid-structure` and from then on is treated as absent, including `check.failOn`: `error` applies. The exception is `plugin`: an invalid field does not mean there is no plugin. In `libraries`, `registries` and `limits` only the invalid entry is dropped, the others apply both to checking and to restoring. If the file is absent or not read, there is no model, and the program ends the work with the project with an error. A library's `project.rol` and `lock.rol` are also read part by part, but they do not prevent opening the project even if not read: the error goes into the list of findings.
 
-### Описание: `objects/`, `relations/`, `layers/`
+### Description: `objects/`, `relations/`, `layers/`
 
-| Поле | Тип | Где | Описание |
+| Field | Type | Where | Description |
 |---|---|---|---|
-| `id`, `name` | Id, текст | везде, обязательны | |
-| `description` | текст | везде | Что это описание значит. Ядро хранит и отдаёт, не толкует. Расширение текст основы не наследует |
-| `extends` | TypeRef | везде | Основа того же вида |
-| `attributes` | список `{ name, description, type }` | везде | `description` — необязательный текст о том, что атрибут значит, правило то же. `type` — PluginRef; без него значение не проверяется и обязательным быть не может |
-| `own` | `true` или `false` | везде | Можно ли автору добавлять свои атрибуты. Разрешила основа — разрешено и расширению |
-| `view` | PluginRef | Object, Relation | Вид: у Object — имя из раздела `views` плагина, у Relation — из `lineViews`. Без `view` Object — прямоугольник с именем, Relation — обычная линия, без находки и отметки |
-| `size` | `{ width, height }` | Object | Размер по умолчанию |
-| `viewSettings` | список `{ name, type, default }` | Object | Настройки вида; `name` — AttributeName, `type` — PluginRef. Значения записываются в варианте, а варианты есть только у Object |
-| `layout` | PluginRef | Object, Layer | Раскладка детей; по умолчанию `free` из `std` |
-| `route` | PluginRef | Relation | Режим маршрута; по умолчанию `avoid` из `std` |
+| `id`, `name` | Id, text | everywhere, required | |
+| `description` | text | everywhere | What this description means. The core stores and returns it without interpreting. An extension does not inherit the text of its base |
+| `extends` | TypeRef | everywhere | A base of the same kind |
+| `attributes` | list of `{ name, description, type }` | everywhere | `description` is optional text about what the attribute means, the same rule. `type` is a PluginRef; without it the value is not checked and cannot be required |
+| `own` | `true` or `false` | everywhere | Whether the author may add their own attributes. If the base allows it, the extension allows it too |
+| `view` | PluginRef | Object, Relation | View: for an Object, a name from the plugin section `views`, for a Relation, from `lineViews`. Without `view` an Object is a rectangle with a name and a Relation is an ordinary line, with no finding and no mark |
+| `size` | `{ width, height }` | Object | Default size |
+| `viewSettings` | list of `{ name, type, default }` | Object | View settings; `name` is an AttributeName, `type` a PluginRef. Values are written in a variant, and only an Object has variants |
+| `layout` | PluginRef | Object, Layer | Layout of children; `free` from `std` by default |
+| `route` | PluginRef | Relation | Route mode; `avoid` from `std` by default |
 
-**`std`, названная явно.** Тип, раскладка, маршрут или вид с полной ссылкой `std@<версия>/имя` действует и тогда, когда этой версии нет ни в одном списке `libraries`: `std` берётся из поставки программы. Так — только с той версией, которая в поставке; что находка, а что нет, — задаёт код `dependency-missing`. К проекту такая `std` не подключается: умолчаний и правил по модели проекта она не даёт.
+**`std` named explicitly.** A type, layout, route or view with a full reference `std@<version>/name` works even when this version is in no `libraries` list: `std` is taken from what ships with the program. This is so only with the shipped version; what is a finding and what is not is set by the `dependency-missing` code. Such a `std` is not connected to the project: it gives no defaults and no project model rules.
 
-Умолчания `free` и `avoid` берутся из той версии `std`, которую присоединил проверяемый проект. Версии `std`, пришедшие только через библиотеки, умолчаний не дают. Проект не присоединил `std`, а описание не называет `layout` или `route` — ошибка `plugin-unavailable`. Проект присоединил несколько версий — берётся первая в [стандартном порядке](#стандартный-порядок); чтобы взять другую, описание называет `layout` или `route` явно.
+The defaults `free` and `avoid` are taken from the version of `std` connected by the checked project. Versions of `std` that came only through libraries give no defaults. If the project has not connected `std` and a description does not name `layout` or `route`, it is a `plugin-unavailable` error. If the project has connected several versions, the first one in the [standard order](#standard-order) is taken; to take another, a description names `layout` or `route` explicitly.
 
-Обязателен ли атрибут, формат не записывает: этого требует тип своими `params`, у базовых типов — `type: { use: std@1.0/string, params: { required: true } }` ([правило](plugin-api.md#обязательное-значение)). Ключ `required` рядом с `name` формату неизвестен и даёт `unknown-key`.
+The format does not record whether an attribute is required: the type requires it by its `params`, for the basic types `type: { use: std@1.0/string, params: { required: true } }` ([rule](plugin-api.md#required-value)). A `required` key next to `name` is unknown to the format and gives `unknown-key`.
 
-Расширение наследует `view`, `size`, `layout` и `route` и может их заменить; `attributes` и `viewSettings` — только добавить. Изменить атрибут основы — значит объявить его имя снова в расширении из той же библиотеки той же версии: это `base-attribute-changed`, действует объявление основы. То же имя у основы из другой библиотеки или другой версии — новый атрибут в своей группе. Записи «убрать атрибут» в формате нет: атрибуты основы всегда входят в итог, а попытка убрать атрибут повтором его имени с любыми ключами — та же ошибка.
+An extension inherits `view`, `size`, `layout` and `route` and may replace them; `attributes` and `viewSettings` it may only add to. Changing an attribute of the base means declaring its name again in an extension from the same library of the same version: this is `base-attribute-changed`, the declaration of the base applies. The same name in a base from another library or another version is a new attribute in its own group. The format has no "remove attribute" entry: attributes of the base are always part of the result, and an attempt to remove an attribute by repeating its name with any keys is the same error.
 
-### Экземпляр: `instances/`
+### Instance: `instances/`
 
-| Поле | Тип | Где | Описание |
+| Field | Type | Where | Description |
 |---|---|---|---|
-| `id`, `name`, `type` | Id, текст, TypeRef | везде, обязательны | |
-| `<LibraryName>@<Version>`, `project`, `own` | атрибут → значение | везде | Значения по группам: библиотека, объявившая атрибут, с версией; сам проект; свои атрибуты автора |
-| `ends` | два Id | Relation, обязательно | Два Object; порядок сохраняется |
-| `objects` | список размещений | Layer, обязательно | См. ниже; у пустого Layer — `[]` |
-| `relations` | список | Layer | Relation: Id или `{ id, lines }` |
+| `id`, `name`, `type` | Id, text, TypeRef | everywhere, required | |
+| `<LibraryName>@<Version>`, `project`, `own` | attribute → value | everywhere | Values by group: the library that declared the attribute, with its version; the project itself; the author's own attributes |
+| `ends` | two Ids | Relation, required | Two Objects; the order is preserved |
+| `objects` | list of placements | Layer, required | See below; an empty Layer has `[]` |
+| `relations` | list | Layer | Relations: an Id or `{ id, lines }` |
 
-`description` у экземпляра нет: автор вводит только то, что позволяют описания. Такой ключ формату неизвестен: `unknown-key`.
+An instance has no `description`: the author enters only what the descriptions allow. Such a key is unknown to the format: `unknown-key`.
 
-**Имя группы библиотеки** — всегда `библиотека@версия`, как в TypeRef: `base@1.5`. Знака `@` нет ни в одном поле, поэтому группа библиотеки `objects` версии 1.0 — `objects@1.0`, а `objects` — размещения. Название без версии группой не считается: `unknown-key`, содержимое сохраняется.
+**The name of a library group** is always `library@version`, as in TypeRef: `base@1.5`. No field has the `@` sign, so the group of library `objects` version 1.0 is `objects@1.0`, while `objects` is placements. A name without a version is not a group: `unknown-key`, the content is kept.
 
-- Версия в группе — та, в которой атрибут объявлен. У расширения это версия основы из `extends`, а не того, кто расширил.
-- Группа с версией, которой нет в цепочке описания, — значения без пары, `value-unpaired`. Так бывает, если тип перевели руками, а группу нет.
+- The version in a group is the one in which the attribute is declared. For an extension it is the version of the base from `extends`, not of the one that extended it.
+- A group with a version that is not in the chain of the description holds values without a pair, `value-unpaired`. This happens if the type was moved by hand and the group was not.
 
-**Перевод на новую версию** (позже, с редактором), например `base@1.5` на `base@2.0`.
+**Migration to a new version** (later, with an editor), for example `base@1.5` to `base@2.0`.
 
-**Когда перевод возможен.** Прочитаны `base@2.0` и все описания, до которых доходят цепочки `extends` от тех её описаний, на которые переводят, в том числе из других библиотек. Чего-то из этого нет, у нужного описания повторился id, цепочка оборвана или замкнута — перевод не выполняется совсем: названа причина, файлы прежние. Иначе тип стал бы новым, а группа осталась прежней, и значения потеряли бы пару. Не получен или не отработал только плагин — перевод возможен, непроверенное названо. Самого описания в прочитанной `base@2.0` нет — это не препятствие, действует BR-61, ниже.
+**When migration is possible.** `base@2.0` is read, and so are all the descriptions reached by the `extends` chains from those of its descriptions that are migrated to, including ones from other libraries. If any of this is missing, a needed description has a repeated id, or a chain is broken or closed into a cycle, the migration is not performed at all: the reason is named, the files stay as they were. Otherwise the type would become new while the group stayed old, and values would lose their pair. If only a plugin was not obtained or failed, migration is possible and what was not checked is named. If the description itself is absent from the read `base@2.0`, this is no obstacle, see below.
 
-**Что меняется.** В `type` экземпляров и в `extends` описаний проекта `base@1.5/…` меняется на `base@2.0/…`; описания в новой версии нет — ссылка остаётся. Потом цепочка описания каждого экземпляра считается заново целиком, с основами, которые называет новая версия, и сравнивается с прежней. Перенести значения может только группа `base@1.5`, другие группы не меняются. Действует первая подходящая строка; `X` — описание, которое объявило атрибут:
+**What changes.** In the `type` of instances and in the `extends` of the project descriptions `base@1.5/…` changes to `base@2.0/…`; if the new version has no such description, the reference stays. Then the description chain of each instance is computed anew in full, with the bases the new version names, and compared with the previous one. Only the group `base@1.5` can move its values, other groups do not change. The first matching row applies; `X` is the description that declared the attribute:
 
-| Значение в группе `base@1.5` | Что с ним |
+| Value in the group `base@1.5` | What happens to it |
 |---|---|
-| В прежней цепочке есть недоступное описание | Остаётся, автор видит это до подтверждения: к какому описанию относилось значение, не узнать |
-| В `base@2.0` уже есть [значение](#значения-нет) с тем же именем | Остаётся, а значение `base@2.0` не меняется |
-| Атрибут объявлен в `base@1.5/X`, и это описание есть в новой цепочке | Остаётся: перевод его не заменил |
-| Атрибут объявлен в `base@1.5/X`; в новой цепочке этого описания нет, а в версии 2.0 описание `X` есть | Переходит в `base@2.0`; к чему оно там относится — [ниже](#пара-после-перевода) |
-| Атрибут объявлен в `base@1.5/X`, а в версии 2.0 описания `X` нет | Остаётся: прежняя ссылка и прежняя группа |
-| Без пары; в прежней цепочке есть описания `base@1.5`, каждое заменено своим из `base@2.0`, и в новой цепочке описаний `base@1.5` нет | Переходит в `base@2.0` вместе со всей группой; к чему оно там относится — [ниже](#пара-после-перевода) |
-| Без пары в остальных случаях | Остаётся: из файла не видно, к какому описанию относилось |
+| The previous chain has an unavailable description | It stays, and the author sees this before confirming: there is no way to learn which description the value belonged to |
+| `base@2.0` already has a [value](#no-value) with the same name | It stays, and the `base@2.0` value does not change |
+| The attribute is declared in `base@1.5/X`, and this description is in the new chain | It stays: the migration did not replace it |
+| The attribute is declared in `base@1.5/X`; the new chain does not have this description, but version 2.0 has description `X` | It moves to `base@2.0`; what it belongs to there is [below](#pair-after-migration) |
+| The attribute is declared in `base@1.5/X`, and version 2.0 has no description `X` | It stays: the previous reference and the previous group |
+| Without a pair; the previous chain has descriptions of `base@1.5`, each replaced by its counterpart from `base@2.0`, and the new chain has no descriptions of `base@1.5` | It moves to `base@2.0` together with the whole group; what it belongs to there is [below](#pair-after-migration) |
+| Without a pair in other cases | It stays: the file does not show which description it belonged to |
 
-Запись без значения переходит по тем же строкам и уступает место значению с тем же именем.
+An entry without a value moves by the same rows and gives way to a value with the same name.
 
-#### Пара после перевода
+#### Pair after migration
 
-Ищется как обычно, по группе и имени в новой цепочке. Для значения, которое перешло в `base@2.0`:
+It is looked up as usual, by group and name in the new chain. For a value that moved to `base@2.0`:
 
-| Кто объявляет это имя в версии 2.0 | Что со значением |
+| Who declares this name in version 2.0 | What happens to the value |
 |---|---|
-| То же описание `X` | Пара прежняя |
-| Другое описание новой цепочки: у `X` атрибут удалён, а его объявила, например, новая основа `base@2.0/Y` | Значение становится значением этого объявления |
-| Никто в новой цепочке | Без пары, не теряется |
+| The same description `X` | The pair is as before |
+| Another description of the new chain: the attribute was removed from `X` and declared, for example, by a new base `base@2.0/Y` | The value becomes a value of that declaration |
+| Nobody in the new chain | Without a pair, not lost |
 
-До подтверждения автор видит, что станет с каждым значением, и отдельно — какие значения перешли к другому объявлению.
+Before confirming, the author sees what will happen to each value and, separately, which values moved to another declaration.
 
-Вид экземпляра задаёт вид описания. Описание не найдено — вид виден по самому файлу: есть `ends` — Relation, есть `objects` или `relations` — Layer, иначе Object. Поэтому `ends` и `objects` обязательны: пустой Layer остаётся Layer и без описания. Нет `ends` — `relation-ends-invalid`, нет `objects` — `invalid-structure`; Layer без `objects` считается пустым.
+The kind of an instance is set by the kind of its description. If the description is not found, the kind is visible from the file itself: with `ends` it is a Relation, with `objects` or `relations` a Layer, otherwise an Object. This is why `ends` and `objects` are required: an empty Layer stays a Layer even without a description. No `ends` is `relation-ends-invalid`, no `objects` is `invalid-structure`; a Layer without `objects` is considered empty.
 
-| Поле размещения Object | Тип | Описание |
+| Field of an Object placement | Type | Description |
 |---|---|---|
-| `id` | Id | Экземпляр Object |
-| `variant` | целое от 1 | Номер варианта; без него — первый |
-| `in` | VariantRef | Вариант родителя; без него — прямо на Layer |
-| `place`, `size` | любой YAML | Понимает раскладка родителя, ядро не разбирает |
-| `view` | настройка → значение | Настройки вида этого варианта |
+| `id` | Id | The Object instance |
+| `variant` | integer from 1 | Variant number; without it, the first |
+| `in` | VariantRef | The parent variant; without it, directly on the Layer |
+| `place`, `size` | any YAML | Understood by the parent's layout, the core does not parse them |
+| `view` | setting → value | View settings of this variant |
 
-| Поле линии (`lines`) | Тип | Описание |
+| Line field (`lines`) | Type | Description |
 |---|---|---|
-| `ends` | два VariantRef | Между какими вариантами линия |
-| `from` | VariantRef | Общий родитель концов, от которого отсчитаны точки; без него — Layer |
-| `points` | список `{ x, y }` | Точки изгиба |
+| `ends` | two VariantRefs | Between which variants the line goes |
+| `from` | VariantRef | The common parent of the ends from which the points are counted; without it, the Layer |
+| `points` | list of `{ x, y }` | Bend points |
 
-## Стандартный порядок
+## Standard order
 
-Не зависит от порядка строк в файле, кроме размещений, у которых совпали id, номер варианта и `in`. Размещения сортируются по id, затем по номеру варианта, затем по `in` (без него — раньше), а при полном совпадении — по номеру записи в файле; Relation — по id; линии — по паре концов; `libraries` — по `name`, затем по `version`; сравнение побайтовое. В этом порядке ядро обходит вложенность при поиске цикла, раскладка расставляет Object без места, а программа будет записывать файлы. Ключи записываются в порядке таблиц выше, группы атрибутов — побайтово по имени вместе с версией, атрибуты в них — по алфавиту.
+It does not depend on the order of lines in a file, except for placements whose id, variant number and `in` coincide. Placements are sorted by id, then by variant number, then by `in` (those without it come first), and on a full match by the number of the entry in the file; Relations by id; lines by the pair of ends; `libraries` by `name`, then by `version`; comparison is byte by byte. In this order the core walks the nesting when looking for a cycle, the layout arranges Objects without a place, and the program will write files. Keys are written in the order of the tables above, attribute groups byte by byte by name together with the version, attributes in them alphabetically.
 
-## Ошибки
+## Errors
 
-Ошибки разбора называет крейт: `file-unreadable`, `format-unsupported`, `invalid-structure`, `multiple-elements`, `unknown-key`. Остальные коды, названные здесь, даёт программа. Нечитаемый файл не мешает читать остальные.
+The crate reports the parsing errors: `file-unreadable`, `format-unsupported`, `invalid-structure`, `multiple-elements`, `unknown-key`. The other codes named here are given by the program. An unreadable file does not prevent reading the others.
 
-### Негодные обязательные поля
+### Invalid required fields
 
-У описания и экземпляра нет обязательного поля или его значение не по формату — это `invalid-structure`, а остальное читается:
+If a description or an instance lacks a required field or its value does not match the format, it is `invalid-structure`, and the rest is read:
 
-| Поле | Что дальше |
+| Field | What happens next |
 |---|---|
-| `id` | Файл в модель не входит: его не находят ни поиск, ни ссылки |
-| `name` | Файл в модели, имя — пустой текст |
-| `type` экземпляра | Экземпляр в модели, описание считается ненайденным, `ref` у него — пустой текст |
+| `id` | The file does not enter the model: neither search nor references find it |
+| `name` | The file is in the model, the name is empty text |
+| `type` of an instance | The instance is in the model, the description is considered not found, its `ref` is empty text |
 
-О `ends` и `objects` — [выше](#экземпляр-instances).
+On `ends` and `objects` see [above](#instance-instances).
 
-## Инварианты
+## Invariants
 
-- Один файл — одно описание или один экземпляр.
-- id экземпляра уникален в проекте среди всех видов, id описания — в проекте или версии библиотеки. Повторился — это ошибка, а куда тогда ведёт ссылка, решает программа.
-- Незнакомый ключ не отбрасывается молча: он даёт предупреждение `unknown-key`.
-- Ни один файл проекта, кроме `lock.rol`, программа не меняет.
+- One file is one description or one instance.
+- The id of an instance is unique in the project across all kinds, the id of a description in the project or in a library version. A repeat is an error, and where a reference then leads is decided by the program.
+- An unknown key is not dropped silently: it gives an `unknown-key` warning.
+- The program changes no project file except `lock.rol`.
 
-## Версионирование
+## Versioning
 
-`format` — целая старшая версия. Необязательное поле добавляется без её смены; удаление, переименование и смена смысла — новая версия. Новое необязательное поле экземпляра с группами не спорит: в имени группы библиотеки всегда есть `@`. Новая программа читает все прежние версии и приводит их к текущей модели при чтении. До версии программы 1.0 эти обещания не действуют.
+`format` is an integer major version. An optional field is added without changing it; removal, renaming and a change of meaning are a new version. A new optional instance field does not clash with groups: the name of a library group always has `@`. A new program reads all previous versions and converts them to the current model when reading. Before program version 1.0 these promises do not apply.

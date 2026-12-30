@@ -34,14 +34,14 @@ dependencies = [
 
 [[package]]
 name = "rol-format"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "saphyr-parser",
 ]
 
 [[package]]
 name = "rol-std"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "saphyr-parser"

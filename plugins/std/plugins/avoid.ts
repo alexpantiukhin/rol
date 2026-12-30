@@ -1,4 +1,4 @@
-// Обход препятствий: поиск по сетке из границ элементов вокруг концов линии.
+// Obstacle avoidance: search over a grid made of element borders around the ends of a line.
 import type { Box, Point, Route, RouteRequest } from "@rol/plugin-api";
 import { ends, orthogonalLine, rectangular, waypoints, type Ends } from "./lines.ts";
 
@@ -6,29 +6,29 @@ const MARGIN = 12;
 const REACH = 100;
 const TURN = 30;
 
-/** Проходит ли отрезок под прямым углом через внутренность элемента. */
+/** Whether a right-angle segment goes through the inside of an element. */
 const cuts = (a: Point, b: Point, box: Box): boolean =>
   Math.min(a.x, b.x) < box.x + box.width &&
   Math.max(a.x, b.x) > box.x &&
   Math.min(a.y, b.y) < box.y + box.height &&
   Math.max(a.y, b.y) > box.y;
 
-/** Сторона клетки указателя элементов. */
+/** Side of a cell of the element index. */
 const CELL = 256;
-/** Больше клеток у элемента или участка — по клеткам не раскладывается: проверяется перебором. */
+/** An element or segment spanning more cells is not spread over cells: it is checked by enumeration. */
 const MAX_CELLS = 4096;
-/** Больше препятствий вокруг участка — обход не ищется: сетка растёт квадратом их числа. */
+/** With more obstacles around a segment no detour is searched: the grid grows with the square of their number. */
 const MAX_NEAR = 48;
-/** Предел шагов поиска на все линии запроса: маршруты расчётного Layer укладываются в 1 с. */
+/** Limit of search steps for all lines of a request: routes of the reference Layer fit into 1 s. */
 const TOTAL_STEPS = 300_000;
 
 interface Item {
   box: Box;
-  /** Сам элемент и его контейнеры. */
+  /** The element itself and its containers. */
   chain: string[];
 }
 
-/** Элементы запроса по клеткам плоскости: препятствия ищутся вокруг линии, а не перебором всех. */
+/** Elements of a request by cells of the plane: obstacles are searched around a line, not by going through all. */
 function index(request: RouteRequest) {
   const parents = new Map(request.boxes.map((item) => [item.key, item.parent]));
   const chain = (key: string): string[] => {
@@ -37,7 +37,7 @@ function index(request: RouteRequest) {
     return out;
   };
   const items: Item[] = request.boxes.map(({ key, box }) => ({ box, chain: chain(key) }));
-  /** Клетки прямоугольника; null — их слишком много или номера за пределом точных целых. */
+  /** Cells of a rectangle; null means there are too many or the numbers are beyond exact integers. */
   const covered = (left: number, top: number, right: number, bottom: number): string[] | null => {
     const [i0, i1] = [Math.floor(left / CELL), Math.floor(right / CELL)];
     const [j0, j1] = [Math.floor(top / CELL), Math.floor(bottom / CELL)];
@@ -58,7 +58,7 @@ function index(request: RouteRequest) {
       else cell.push(item);
     }
   }
-  /** Вызывает visit по разу для каждого элемента рядом с прямоугольником; true из visit прекращает обход. */
+  /** Calls visit once for each element near the rectangle; true from visit stops the traversal. */
   const near = (left: number, top: number, right: number, bottom: number, visit: (item: Item) => boolean): void => {
     const seen = new Set<Item>();
     const around = covered(left, top, right, bottom);
@@ -76,13 +76,13 @@ function index(request: RouteRequest) {
 
 type Index = ReturnType<typeof index>;
 
-/** Чужой элемент: не конец, не его контейнер и не содержимое конца. */
+/** A foreign element: not an end, not its container and not the content of an end. */
 function obstacle(at: Index, from: string, to: string): (item: Item) => boolean {
   const containers = new Set([...at.chain(from), ...at.chain(to)]);
   return ({ chain }) => !containers.has(chain[0]!) && !chain.includes(from) && !chain.includes(to);
 }
 
-/** Препятствия, через которые проходит ломаная; limit прекращает поиск. */
+/** Obstacles the polyline goes through; limit stops the search. */
 function crossed(at: Index, points: Point[], foreign: (item: Item) => boolean, limit: number): Box[] {
   const out = new Set<Box>();
   for (let i = 1; i < points.length && out.size < limit; i++) {
@@ -98,14 +98,14 @@ function crossed(at: Index, points: Point[], foreign: (item: Item) => boolean, l
 interface Step {
   x: number;
   y: number;
-  /** 0 — пришли по горизонтали, 1 — по вертикали. */
+  /** 0 means arrived horizontally, 1 vertically. */
   axis: number;
   cost: number;
   rank: number;
   back: Step | null;
 }
 
-/** Очередь по возрастанию rank: двоичная куча. */
+/** Queue in ascending order of rank: a binary heap. */
 function push(heap: Step[], step: Step): void {
   let at = heap.push(step) - 1;
   while (at > 0) {
@@ -139,7 +139,7 @@ interface Budget {
   steps: number;
 }
 
-/** Путь от start до goal в обход near; null — пути нет или шаги кончились. */
+/** Path from start to goal around near; null means there is no path or the steps ran out. */
 function search(start: Point, goal: Point, near: Box[], budget: Budget): Point[] | null {
   const axis = (values: number[]): number[] => [...new Set(values)].sort((a, b) => a - b);
   const xs = axis([start.x, goal.x, ...near.flatMap((b) => [b.x - MARGIN, b.x + b.width + MARGIN])]);
@@ -176,7 +176,7 @@ function search(start: Point, goal: Point, near: Box[], budget: Budget): Point[]
   return null;
 }
 
-/** Участок между точками: препятствия берутся вокруг него и добавляются, пока путь задевает новые. */
+/** A segment between points: obstacles are taken around it and added while the path hits new ones. */
 function leg(start: Point, goal: Point, at: Index, foreign: (item: Item) => boolean, budget: Budget): Point[] | null {
   const left = Math.min(start.x, goal.x) - REACH;
   const top = Math.min(start.y, goal.y) - REACH;
@@ -215,11 +215,11 @@ function around(at: Index, ofLine: Ends, maxSteps: number, total: Budget): Point
     else points.push(...path.slice(1));
   }
   total.steps -= allowed - Math.max(0, budget.steps);
-  // Найденный путь уже под прямыми углами: остаётся убрать лишние точки и обрезать по концам.
+  // The found path is already at right angles: what remains is to remove extra points and clip at the ends.
   return found ? rectangular(points, from, to, line.bends) : plain;
 }
 
-/** Режим avoid с пределом числа шагов поиска на линию и на все линии запроса. */
+/** The avoid mode with a limit on search steps per line and for all lines of a request. */
 export const avoidRoute = (maxSteps: number, totalSteps = TOTAL_STEPS): Route => ({
   route: (request) => {
     const at = index(request);

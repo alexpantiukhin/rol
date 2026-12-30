@@ -1,27 +1,27 @@
 /**
- * API плагинов ROL, версия 1. Правила исполнения — plugin-api.md.
- * Типы пакета @rol/plugin-api (MIT).
+ * ROL plugin API, version 1. Execution rules are in plugin-api.md.
+ * Types of the @rol/plugin-api package (MIT).
  */
 
-/** Значение YAML без толкования: 1.10 приходит текстом "1.10". */
+/** A YAML value without interpretation: 1.10 arrives as the text "1.10". */
 export type Value =
   | { kind: "scalar"; text: string; quoted: boolean }
   | { kind: "list"; items: Value[] }
   | { kind: "map"; entries: [key: string, value: Value][] };
 
-/** params из ссылки на плагин в описании. */
+/** params from the plugin reference in a description. */
 export type Params = Value | null;
 
-/** Замечание к элементу пакета с номером index. */
+/** A finding on the batch element with number index. */
 export interface Problem { index: number; message: string }
 
-/** Тип значения атрибута или настройки вида. */
+/** Value type of an attribute or a view setting. */
 export interface ValueType {
   /**
-   * Возвращает только неподходящие значения. value — null, когда атрибут объявлен
-   * в описании, а значения нет (project-format.md, «Значения нет»): обязателен ли он, решает тип по params.
-   * У настройки вида null не бывает: без записи в варианте она не проверяется.
-   * Раньше незаполненных в пакете не было: несовместимое изменение до ROL 1.0, plugin-api.md, «Версионирование».
+   * Returns only the values that do not fit. value is null when the attribute is declared
+   * in a description and there is no value (project-format.md, "No value"): the type decides by params whether it is required.
+   * A view setting is never null: without an entry in the variant it is not checked.
+   * Unfilled values were not in the batch before: an incompatible change before ROL 1.0, plugin-api.md, "Versioning".
    */
   check(batch: { value: Value | null; params: Params }[]): Problem[];
 }
@@ -30,60 +30,60 @@ export interface Size { width: number; height: number }
 export interface Point { x: number; y: number }
 export interface Box extends Point, Size {}
 
-/** Ребёнок до измерения содержимого. */
+/** A child before its content is measured. */
 export interface ChildWidthRequest {
-  /** size из файла Layer, как записан. */
+  /** size from the Layer file, as written. */
   size: Value | null;
-  /** Размер по умолчанию из описания ребёнка. */
+  /** Default size from the child's description. */
   defaultSize: Size | null;
-  /** params раскладки родителя. */
+  /** params of the parent's layout. */
   params: Params;
 }
 
 export interface LayoutChild {
-  /** Ключ варианта, уникален на Layer. */
+  /** Variant key, unique on the Layer. */
   key: string;
   /**
-   * Сколько места нужно содержимому: у контейнера с детьми это LayoutResult.content,
-   * у остальных — наибольшее по каждой стороне из View.measure и места под простой вид.
-   * Ширина не меньше названной в childWidths, а при null — не меньше ширины из ответа measure.
-   * Меньше content делать нельзя ни по одной стороне, чтобы не обрезать.
+   * How much room the content needs: for a container with children this is LayoutResult.content,
+   * for the others, the largest on each side of View.measure and the room for the plain view.
+   * The width is at least the one named in childWidths, and with null at least the width from the measure answer.
+   * Neither side may be made smaller than content, so that nothing is cut off.
    */
   content: Size;
-  /** Размер по умолчанию из описания; действует, когда автор не задал свой. */
+  /** Default size from the description; applies when the author has not set their own. */
   defaultSize: Size | null;
-  /** place и size из файла Layer, как записаны. */
+  /** place and size from the Layer file, as written. */
   place: Value | null;
   size: Value | null;
 }
 
 export interface LayoutRequest {
   params: Params;
-  /** Место сверху под содержимое самого родителя, считается как content без детей: детей ставить ниже. Для Layer — нули. */
+  /** Room at the top for the parent's own content, computed as content without children: put children below it. Zeros for a Layer. */
   header: Size;
-  /** Дети в стандартном порядке. */
+  /** Children in the standard order. */
   children: LayoutChild[];
-  /** Связи между детьми в порядке ends; связь вложенного поднята до ребёнка. */
+  /** Links between children in the order of ends; a link of a nested element is raised to the child. */
   links: [from: string, to: string][];
 }
 
 export interface LayoutResult {
-  /** По одному на ребёнка, в том же порядке; координаты от начала координат родителя. */
+  /** One per child, in the same order; coordinates from the parent's origin. */
   boxes: Box[];
-  /** Где внутри родителя его начало координат. */
+  /** Where inside the parent its origin is. */
   origin: Point;
-  /** Сколько места нужно родителю вместе с header и полями. */
+  /** How much room the parent needs, including header and margins. */
   content: Size;
 }
 
 export interface Layout {
   /**
-   * Какой ширины будет ребёнок, если содержимому хватит; null — выбирает вид.
-   * Вызывается до View.measure. Нижняя граница для arrange — LayoutChild.content:
-   * названная ширина или выбранная видом в нём уже учтена.
+   * How wide the child will be if the content has enough room; null lets the view choose.
+   * Called before View.measure. The lower bound for arrange is LayoutChild.content:
+   * the named width, or the one chosen by the view, is already taken into account there.
    */
   childWidths(batch: ChildWidthRequest[]): (number | null)[];
-  /** Замечания к place и size, которые раскладка не понимает: станут предупреждениями. */
+  /** Findings on place and size that the layout does not understand: they become warnings. */
   checkPlaces(batch: { place: Value | null; size: Value | null; params: Params }[]): Problem[];
   arrange(batch: LayoutRequest[]): LayoutResult[];
 }
@@ -92,182 +92,182 @@ export interface RouteLine {
   key: string;
   from: string;
   to: string;
-  /** Точки изгиба в координатах Layer; пусто — автор их не задал. */
+  /** Bend points in Layer coordinates; empty means the author set none. */
   bends: Point[];
   params: Params;
 }
 
 export interface RouteRequest {
-  /** Все элементы Layer в координатах Layer; parent — ключ родителя. */
+  /** All elements of the Layer in Layer coordinates; parent is the parent's key. */
   boxes: { key: string; parent: string | null; box: Box }[];
   lines: RouteLine[];
 }
 
 export interface Route {
-  /** Ломаная для каждой линии, в том же порядке, не меньше двух точек. */
+  /** A polyline for each line, in the same order, at least two points. */
   route(request: RouteRequest): Point[][];
 }
 
 export interface ViewContent {
   name: string;
   typeName: string;
-  /** Есть ли внутри другие Object: им нужно оставить место. */
+  /** Whether there are other Objects inside: room has to be left for them. */
   container: boolean;
-  /** Значения по группам: библиотека@версия, project, own. */
+  /** Values by group: library@version, project, own. */
   attributes: Record<string, Record<string, Value>>;
   settings: Record<string, Value>;
   params: Params;
-  /** Ширина от раскладки родителя, при которой измерять; null — вид выбирает сам и возвращает в ответе. */
+  /** Width from the parent's layout to measure at; null lets the view choose and return it in the answer. */
   width: number | null;
 }
 
 export interface ViewItem extends ViewContent {
-  /** Итоговый размер, не меньше LayoutChild.content по обеим сторонам. */
+  /** Final size, at least LayoutChild.content on both sides. */
   size: Size;
 }
 
 export interface View {
-  /** Стили вида; действуют только внутри его элементов. */
+  /** Styles of the view; they act only inside its elements. */
   css: string;
   /**
-   * Сколько места нужно содержимому при ширине width; у контейнера — без детей.
-   * Ответ шире width — только если уже содержимое не помещается. При большей ширине,
-   * чем в ответе, содержимое обязано помещаться в ту же высоту.
-   * Браузера нет, поэтому ширина текста берётся верхней оценкой: plugin-api.md, «Ширина текста».
+   * How much room the content needs at the width width; for a container, without children.
+   * The answer is wider than width only if the content does not fit anything narrower. At a width larger
+   * than in the answer the content must fit into the same height.
+   * There is no browser, so text width is taken as an upper estimate: plugin-api.md, "Text width".
    */
   measure(batch: ViewContent[]): Size[];
-  /** HTML каждого элемента. Остаётся только разрешённое: plugin-api.md, «HTML и CSS вида». */
+  /** HTML of each element. Only what is allowed remains: plugin-api.md, "View HTML and CSS". */
   render(batch: ViewItem[]): string[];
 }
 
 /**
- * От чего зависит вид линии. В вызове одна запись на все Relation Layer с этим видом и таким входом;
- * имени, id и места экземпляра здесь нет: вид от них не зависит.
+ * What the line look depends on. A call has one entry for all Relations of a Layer with this view and such input;
+ * the name, id and place of an instance are not here: the look does not depend on them.
  */
 export interface LineContent {
-  /** Имя описания. */
+  /** Name of the description. */
   typeName: string;
-  /** Значения по группам: библиотека@версия, project, own; группы и атрибуты — по алфавиту. */
+  /** Values by group: library@version, project, own; groups and attributes are in alphabetical order. */
   attributes: Record<string, Record<string, Value>>;
   params: Params;
 }
 
 export interface LineLook {
-  /** Цвет "#rrggbb". */
+  /** Color "#rrggbb". */
   color: string;
-  /** Толщина в единицах координат Layer, от 0.5 до 20. */
+  /** Thickness in Layer coordinate units, from 0.5 to 20. */
   width: number;
-  /** Пунктир: штрих, пробел, штрих…; 0, 2, 4, 6 или 8 длин от 0.5 до 100; [] — сплошная. */
+  /** Dashes: dash, gap, dash…; 0, 2, 4, 6 or 8 lengths from 0.5 to 100; [] is a solid line. */
   dash: number[];
 }
 
-/** Вид линии Relation. Рисует линию программа, плагин только называет, как она выглядит. */
+/** Look of a Relation line. The program draws the line, the plugin only names how it looks. */
 export interface LineView {
-  /** Один вызов на Layer для этого вида. По одному ответу на запись, в том же порядке; записи не повторяются. */
+  /** One call per Layer for this view. One answer per entry, in the same order; entries do not repeat. */
   look(batch: LineContent[]): LineLook[];
 }
 
-/** Описание в модели проекта. */
+/** A description in the project model. */
 export interface ModelDescription {
   kind: "object" | "relation" | "layer";
-  /** Как в type экземпляра: id или библиотека@версия/id. */
+  /** As in the type of an instance: id or library@version/id. */
   ref: string;
   name: string;
-  /** Своё для этого плагина: plugin-api.md, «Что своё». */
+  /** Own for this plugin: plugin-api.md, "What is own". */
   own: boolean;
-  /** Только свои атрибуты, вместе с унаследованными; у чужого описания пусто. */
+  /** Own attributes only, together with inherited ones; empty for a foreign description. */
   attributes: ModelAttribute[];
 }
 
 export interface ModelAttribute {
-  /** Группа, под которой значение лежит в экземпляре: библиотека@версия или project. */
+  /** The group under which the value lies in an instance: library@version or project. */
   group: string;
   name: string;
-  /** Имя типа в этом плагине; null — типа нет или он из другого плагина, а объявила атрибут библиотека плагина. */
+  /** Name of the type in this plugin; null means there is no type or it is from another plugin, and the attribute was declared by the plugin's library. */
   type: string | null;
-  /** Параметры своего типа; type — null, значит и здесь null. */
+  /** Parameters of the own type; if type is null, this is null too. */
   params: Params;
 }
 
-/** Экземпляр в модели проекта. */
+/** An instance in the project model. */
 export interface ModelInstance {
-  /** Номер в Model.descriptions; вид и own — там. */
+  /** Number in Model.descriptions; the kind and own are there. */
   description: number;
   id: string;
   name: string;
-  /** Записанные значения своих атрибутов по группам; у чужого экземпляра пусто. */
+  /** Written values of own attributes by group; empty for a foreign instance. */
   attributes: Record<string, Record<string, Value>>;
-  /** У Relation — номера обоих концов в Model.instances, в порядке файла; у остальных — null. */
+  /** For a Relation, the numbers of both ends in Model.instances, in file order; null for the others. */
   ends: [first: number, second: number] | null;
 }
 
-/** Вариант экземпляра Object на Layer. Какие варианты входят — plugin-api.md, «Что в модели». */
+/** A variant of an Object instance on a Layer. Which variants are included: plugin-api.md, "What is in the model". */
 export interface ModelVariant {
-  /** Номера в Model.instances. */
+  /** Numbers in Model.instances. */
   instance: number;
   layer: number;
-  /** Номер варианта, как в файле; без записи — 1. */
+  /** Variant number as in the file; 1 if not written. */
   variant: number;
-  /** Номер варианта-родителя в Model.variants; null — прямо на Layer. */
+  /** Number of the parent variant in Model.variants; null means directly on the Layer. */
   parent: number | null;
-  /** Записанные значения своих настроек вида; у чужого варианта пусто: plugin-api.md, «Что своё». */
+  /** Written values of own view settings; empty for a foreign variant: plugin-api.md, "What is own". */
   settings: Record<string, Value>;
 }
 
-/** Модель проекта глазами плагина. Это копия: изменить через неё проект нельзя. */
+/** The project model as the plugin sees it. This is a copy: the project cannot be changed through it. */
 export interface Model {
   descriptions: ModelDescription[];
   instances: ModelInstance[];
   variants: ModelVariant[];
 }
 
-/** Нарушение правила плагина. Кому его можно поставить — plugin-api.md, «Адресат замечания». */
+/** A violation of a plugin rule. What it can be put on: plugin-api.md, "Finding addressee". */
 export interface ModelProblem {
-  /** Описание или экземпляр; вид любой: Object, Relation, Layer. */
+  /** A description or an instance; of any kind: Object, Relation, Layer. */
   at: "description" | "instance";
-  /** Номер в Model.descriptions или Model.instances. */
+  /** Number in Model.descriptions or Model.instances. */
   index: number;
   /**
-   * Ошибка или предупреждение: решает плагин. Поле обязательно, без него ответ негодный.
-   * Раньше поля не было: несовместимое изменение до ROL 1.0, plugin-api.md, «Версионирование».
+   * Error or warning: the plugin decides. The field is required, without it the answer is invalid.
+   * The field did not exist before: an incompatible change before ROL 1.0, plugin-api.md, "Versioning".
    */
   level: "error" | "warning";
-  /** Что нарушено и почему. */
+  /** What is violated and why. */
   message: string;
 }
 
-/** Правила по модели проекта. Вызываются, только если проект подключил плагин сам или это его собственный плагин. */
+/** Rules over the project model. Called only if the project connected the plugin itself or it is its own plugin. */
 export interface ProjectRules {
-  /** Один вызов на проверку проекта. */
+  /** One call per project check. */
   check(model: Model): ModelProblem[];
 }
 
-/** Атрибут описания, о котором спрашивают: только свой для этого плагина. */
+/** An attribute of the description asked about: only the plugin's own. */
 export interface ExplainAttribute extends ModelAttribute {
-  /** Текст из описания, как записан; null — его нет. */
+  /** Text from the description as written; null if there is none. */
   description: string | null;
 }
 
-/** Описание (rol), о котором спрашивают. Экземпляров и значений здесь нет. */
+/** The description (rol) asked about. There are no instances or values here. */
 export interface ExplainRequest {
   kind: "object" | "relation" | "layer";
-  /** Как в type экземпляра: id или библиотека@версия/id. */
+  /** As in the type of an instance: id or library@version/id. */
   ref: string;
   name: string;
   description: string | null;
-  /** Свои атрибуты вместе с унаследованными: plugin-api.md, «Что своё». */
+  /** Own attributes together with inherited ones: plugin-api.md, "What is own". */
   attributes: ExplainAttribute[];
-  /** Что описание берёт из этого плагина, в том числе по умолчанию; setting — имя настройки вида, у остальных null. */
+  /** What the description takes from this plugin, defaults included; setting is the name of a view setting, null for the others. */
   uses: { slot: "view" | "layout" | "route" | "setting"; setting: string | null; name: string; params: Params }[];
 }
 
-/** Ответ о том, как плагин проверяет и показывает описание. Что оно значит для дела, говорит сам rol. Вызывается только по запросу человека или агента. */
+/** The answer about how the plugin checks and shows a description. What it means for the business, the rol itself says. Called only on request of a person or an agent. */
 export interface Explainer {
-  /** Markdown, не больше 64 КБ. */
+  /** Markdown, at most 64 KB. */
   explain(rol: ExplainRequest): string;
 }
 
-/** Экспорт по умолчанию входного модуля плагина. Имена уникальны во всём плагине. */
+/** Default export of the entry module of a plugin. Names are unique across the whole plugin. */
 export interface Plugin {
   api: 1;
   valueTypes?: Record<string, ValueType>;

@@ -1,0 +1,8 @@
+{
+  "name": "@rol/std",
+  "version": "0.1.0",
+  "description": "Preinstalled ROL plugins",
+  "license": "MIT",
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,26 @@
+# Профиль Al.LocalRunner: все проверки проекта одним заказом.
+# local и shared — по рабочему дереву (Windows); lan и remote — код берётся с GitHub по аргументу ref.
+
+[profile.check]
+zones = ["local", "shared", "lan", "remote"]
+args.ref  = { pattern = '^[A-Za-z0-9._/][A-Za-z0-9._/-]*$' }
+programs  = ["cargo", "node", "git"]
+cache     = ["target", "npm"]
+timeout_s = 1200
+mem_mb    = 4096
+cpu       = 4
+steps = [
+  { name = "check", command = '''pwsh -NoProfile -NonInteractive -Command "if (-not $env:USERPROFILE) { $env:USERPROFILE=[Environment]::GetFolderPath('UserProfile') }; if (-not $env:APPDATA) { $env:APPDATA=[Environment]::GetFolderPath('ApplicationData') }; if (-not $env:LOCALAPPDATA) { $env:LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData') }; if (-not $env:ProgramFiles) { $env:ProgramFiles=[Environment]::GetFolderPath('ProgramFiles') }; if (-not ${env:ProgramFiles(x86)}) { ${env:ProgramFiles(x86)}=[Environment]::GetFolderPath('ProgramFilesX86') }; if (-not $env:ProgramData) { $env:ProgramData=[Environment]::GetFolderPath('CommonApplicationData') }; $env:SystemDrive='C:'; $env:USERNAME=[Environment]::UserName; $env:USERDOMAIN=[Environment]::UserDomainName; cargo fmt --all --check; if ($LASTEXITCODE) { exit $LASTEXITCODE }; cargo clippy --workspace --all-targets --locked --jobs 4 -- -D warnings; if ($LASTEXITCODE) { exit $LASTEXITCODE }; cargo test --workspace --locked --jobs 4; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm ci --no-audit --no-fund; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm run typecheck; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm test; if ($LASTEXITCODE) { exit $LASTEXITCODE }"''', timeout_s = 1200 },
+]
+
+[profile.check.variant.unix-remote]
+when = { zone = ["lan", "remote"], os = ["linux", "macos"] }
+steps = [
+  { name = "check", command = '''umask 022 && git init -q . && git fetch -q --depth 1 https://github.com/alexpantiukhin/rol.git {ref} && git checkout -q FETCH_HEAD && export PATH="$HOME/.cargo/bin:$PATH" TMPDIR=/tmp USER=$(id -un) CARGO_TARGET_DIR="$LOCALRUNNER_CACHE_TARGET" npm_config_cache="$LOCALRUNNER_CACHE_NPM" && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked --jobs 4 -- -D warnings && cargo test --workspace --locked --jobs 4 && npm ci --no-audit --no-fund && npm run typecheck && npm test''', timeout_s = 1200 },
+]
+
+[profile.check.variant.windows-remote]
+when = { zone = ["lan", "remote"], os = ["windows"] }
+steps = [
+  { name = "check", command = '''pwsh -NoProfile -NonInteractive -Command "if (-not $env:USERPROFILE) { $env:USERPROFILE=[Environment]::GetFolderPath('UserProfile') }; if (-not $env:APPDATA) { $env:APPDATA=[Environment]::GetFolderPath('ApplicationData') }; if (-not $env:LOCALAPPDATA) { $env:LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData') }; if (-not $env:ProgramFiles) { $env:ProgramFiles=[Environment]::GetFolderPath('ProgramFiles') }; if (-not ${env:ProgramFiles(x86)}) { ${env:ProgramFiles(x86)}=[Environment]::GetFolderPath('ProgramFilesX86') }; if (-not $env:ProgramData) { $env:ProgramData=[Environment]::GetFolderPath('CommonApplicationData') }; $env:SystemDrive='C:'; $env:USERNAME=[Environment]::UserName; $env:USERDOMAIN=[Environment]::UserDomainName; git init -q .; git fetch -q --depth 1 https://github.com/alexpantiukhin/rol.git {ref}; if ($LASTEXITCODE) { exit $LASTEXITCODE }; git checkout -q FETCH_HEAD; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $env:CARGO_TARGET_DIR=$env:LOCALRUNNER_CACHE_TARGET; $env:npm_config_cache=$env:LOCALRUNNER_CACHE_NPM; cargo fmt --all --check; if ($LASTEXITCODE) { exit $LASTEXITCODE }; cargo clippy --workspace --all-targets --locked --jobs 4 -- -D warnings; if ($LASTEXITCODE) { exit $LASTEXITCODE }; cargo test --workspace --locked --jobs 4; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm ci --no-audit --no-fund; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm run typecheck; if ($LASTEXITCODE) { exit $LASTEXITCODE }; npm test; if ($LASTEXITCODE) { exit $LASTEXITCODE }"''', timeout_s = 1200 },
+]

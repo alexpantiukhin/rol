@@ -267,8 +267,8 @@ export interface ExplainRequest {
 
 /** The answer about how the plugin checks and shows a description. What it means for the business, the rol itself says. Called only on request of a person or an agent. */
 export interface Explainer {
-  /** Markdown, at most 64 KB. */
-  explain(rol: ExplainRequest): string;
+  /** Blocks of Markdown, one message each; the JSON of the answer is at most 64 KB. */
+  explain(rol: ExplainRequest): Message[];
 }
 
 /** Default export of the entry module of a plugin. Names are unique across the whole plugin. */

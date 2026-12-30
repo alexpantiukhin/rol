@@ -1,6 +1,7 @@
 //! `project.rol` and `lock.rol`: read part by part.
 
 use crate::fields::{Fields, Issues, scalar, text};
+use crate::message::Message;
 use crate::types::{
     Issue, IssueCode, Node, NodeValue, Parsed, Position, Spanned, is_library_name, is_version,
 };
@@ -77,12 +78,12 @@ fn versioned_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
         }) => Fields::new(entries, at),
         other => {
             let at = other.map_or(Position::START, |n| n.at);
-            issues.invalid(at, "a map is expected at the root");
+            issues.invalid(at, Message::RootNotMap {});
             return None;
         }
     };
     match fields.take("format") {
-        None => issues.invalid(fields.at(), "no \"format\" field: read as version 1"),
+        None => issues.invalid(fields.at(), Message::FormatMissing {}),
         Some(node) => {
             let known = matches!(&node.value, NodeValue::Scalar { text, .. }
                 if text.parse() == Ok(FORMAT));
@@ -90,7 +91,7 @@ fn versioned_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> {
                 issues.push(Issue {
                     code: IssueCode::FormatUnsupported,
                     at: node.at,
-                    message: "unknown format version".to_owned(),
+                    message: Message::FormatUnknown {},
                 });
                 return None;
             }
@@ -138,7 +139,12 @@ fn project(mut fields: Fields, issues: &mut Issues) -> ProjectFile {
                     }
                 }
             }
-            _ => issues.invalid(node.at, "\"registries\": a map is expected"),
+            _ => issues.invalid(
+                node.at,
+                Message::FieldNotMap {
+                    field: "registries".to_owned(),
+                },
+            ),
         }
     }
     let written = fields.take("plugin");
@@ -206,7 +212,7 @@ fn library(node: Node, issues: &mut Issues) -> Option<LibraryDecl> {
     }
     let source = match (registry, git) {
         (Some(_), Some(_)) => {
-            issues.invalid(at, "a library has two sources: registry and git");
+            issues.invalid(at, Message::LibraryTwoSources {});
             return None;
         }
         (Some(registry), None) => Some(LibrarySource::Registry(registry.value)),
@@ -214,7 +220,7 @@ fn library(node: Node, issues: &mut Issues) -> Option<LibraryDecl> {
         // Only the shipped std lives without a source; whether this is its version, "Libraries" knows.
         (None, None) => {
             if name.as_ref().is_some_and(|n| n.value != "std") {
-                issues.invalid(at, "a library has no source: registry or git");
+                issues.invalid(at, Message::LibraryNoSource {});
                 return None;
             }
             None
@@ -238,7 +244,12 @@ fn limits(fields: &mut Fields, issues: &mut Issues) -> Vec<LimitDecl> {
         return Vec::new();
     };
     let NodeValue::Map(entries) = node.value else {
-        issues.invalid(node.at, "\"limits\": a map is expected");
+        issues.invalid(
+            node.at,
+            Message::FieldNotMap {
+                field: "limits".to_owned(),
+            },
+        );
         return Vec::new();
     };
     entries
@@ -278,7 +289,7 @@ pub fn parse_lock(bytes: &[u8]) -> Parsed<LockFile> {
                 .filter_map(|node| lock_entry(node, &mut issues))
                 .collect(),
             None => {
-                issues.invalid(fields.at(), "no \"libraries\" list");
+                issues.invalid(fields.at(), Message::LockNoLibraries {});
                 Vec::new()
             }
         };

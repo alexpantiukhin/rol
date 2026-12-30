@@ -182,6 +182,32 @@ On `ends` and `objects` see [above](#instance-instances).
 - An unknown key is not dropped silently: it gives an `unknown-key` warning.
 - The program changes no project file except `lock.rol`.
 
+## Parser messages
+
+The parser gives no text: a reason is a code, a position and a message of a key with parameters. The English templates are in `crates/rol-format/messages/en.json`; how a template is rendered, see [plugin-api.md, "Messages"](plugin-api.md#messages).
+
+| Key | Params | Code |
+|---|---|---|
+| `file.too-large` | `limit` (MB) | `file-unreadable` |
+| `file.not-utf8` | | `file-unreadable` |
+| `yaml.invalid` | `detail` | `file-unreadable` |
+| `yaml.alias`, `yaml.anchor`, `yaml.tag` | | `file-unreadable` |
+| `yaml.too-deep` | `limit` | `file-unreadable` |
+| `yaml.key-not-scalar` | | `file-unreadable` |
+| `yaml.key-repeated` | `key` | `file-unreadable` |
+| `yaml.many-documents` | | `multiple-elements` |
+| `root.list` | | `multiple-elements` |
+| `root.not-map` | | `invalid-structure` |
+| `field.not-map`, `field.not-list`, `field.invalid`, `field.missing` | `field` | `invalid-structure` |
+| `line.ends-count`, `line.ends-missing` | | `invalid-structure` |
+| `library.two-sources`, `library.no-source` | | `invalid-structure` |
+| `lock.no-libraries` | | `invalid-structure` |
+| `format.missing` | | `invalid-structure` |
+| `format.unknown` | | `format-unsupported` |
+| `key.unknown` | `key` | `unknown-key` |
+
+`detail` is the diagnostic of the YAML library: English, not translated, empty when the library gives none. A catalog may leave it out of the template.
+
 ## Versioning
 
 `format` is an integer major version. An optional field is added without changing it; removal, renaming and a change of meaning are a new version. A new optional instance field does not clash with groups: the name of a library group always has `@`. A new program reads all previous versions and converts them to the current model when reading. Before program version 1.0 these promises do not apply.

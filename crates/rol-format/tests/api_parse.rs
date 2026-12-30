@@ -1,7 +1,8 @@
 //! Parsing of .rol files through the public contract of the crate.
 
 use rol_format::{
-    Issue, IssueCode, Kind, NodeValue, Position, parse_description, parse_instance, parse_project,
+    Issue, IssueCode, Kind, MESSAGES_EN, Message, NodeValue, Position, parse_description,
+    parse_instance, parse_project, parse_tree,
 };
 
 const ID: &str = "00000000-0000-4000-8000-000000000001";
@@ -14,6 +15,9 @@ fn at(line: u32, column: u32) -> Position {
 fn codes(issues: &[Issue]) -> Vec<IssueCode> {
     issues.iter().map(|i| i.code).collect()
 }
+
+/// Name, bytes, code, message key and line of a broken file.
+type Case = (&'static str, Vec<u8>, IssueCode, &'static str, Option<u32>);
 
 #[test]
 // The description is non-Latin on purpose: non-ASCII text goes through parsing unchanged.
@@ -101,65 +105,81 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
     let head = format!("id: {ID}\nname: a\n# ");
     let mut oversized = vec![b'x'; 64 * 1024 * 1024 + 1];
     oversized[..head.len()].copy_from_slice(head.as_bytes());
-    let cases: Vec<(&str, Vec<u8>, IssueCode, Option<u32>)> = vec![
+    let cases: Vec<Case> = vec![
         (
             "anchor",
             format!("id: {ID}\nname: &n a\n").into_bytes(),
             IssueCode::FileUnreadable,
+            "yaml.anchor",
             Some(2),
         ),
         (
             "alias",
             format!("id: {ID}\nname: *n\n").into_bytes(),
             IssueCode::FileUnreadable,
+            // The parser rejects an alias without an anchor itself; an anchor is refused first.
+            "yaml.invalid",
             Some(2),
         ),
         (
             "tag",
             format!("id: {ID}\nname: !!str a\n").into_bytes(),
             IssueCode::FileUnreadable,
+            "yaml.tag",
             Some(2),
         ),
         (
             "repeated key",
             format!("id: {ID}\nname: a\nname: b\n").into_bytes(),
             IssueCode::FileUnreadable,
+            "yaml.key-repeated",
             Some(3),
         ),
         (
             "not UTF-8",
             b"name: \xff\xfe\n".to_vec(),
             IssueCode::FileUnreadable,
+            "file.not-utf8",
             Some(1),
         ),
         (
             "not YAML",
             b"name: [a\n".to_vec(),
             IssueCode::FileUnreadable,
+            "yaml.invalid",
             None,
         ),
         (
             "depth",
             deep.into_bytes(),
             IssueCode::FileUnreadable,
+            "yaml.too-deep",
             Some(3),
         ),
-        ("size", oversized, IssueCode::FileUnreadable, Some(1)),
+        (
+            "size",
+            oversized,
+            IssueCode::FileUnreadable,
+            "file.too-large",
+            Some(1),
+        ),
         (
             "second document",
             format!("id: {ID}\nname: a\n---\nid: {OTHER}\nname: b\n").into_bytes(),
             IssueCode::MultipleElements,
+            "yaml.many-documents",
             None,
         ),
         (
             "list at the root",
             format!("- id: {ID}\n- id: {OTHER}\n").into_bytes(),
             IssueCode::MultipleElements,
+            "root.list",
             Some(1),
         ),
     ];
 
-    for (case, bytes, code, line) in cases {
+    for (case, bytes, code, key, line) in cases {
         let parsed = parse_instance(&bytes);
 
         assert!(
@@ -175,7 +195,7 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
         if let Some(line) = line {
             assert_eq!(place.line, line, "{case}");
         }
-        assert!(!parsed.issues[0].message.is_empty(), "{case}");
+        assert_eq!(parsed.issues[0].message.key(), key, "{case}");
     }
     assert_eq!(IssueCode::FileUnreadable.as_str(), "file-unreadable");
     assert_eq!(IssueCode::MultipleElements.as_str(), "multiple-elements");
@@ -294,4 +314,97 @@ fn parse_bad_library_entry_is_dropped_whole() {
         .map(|l| l.name.value.as_str())
         .collect();
     assert_eq!(names, ["std"]);
+}
+
+#[test]
+fn every_declared_message_is_in_the_english_catalog() {
+    // JSON is YAML, so the crate's own tree parser reads the catalog.
+    let root = parse_tree(MESSAGES_EN.as_bytes())
+        .expect("the catalog is read")
+        .expect("the catalog is not empty");
+    let NodeValue::Map(entries) = root.value else {
+        panic!("the catalog is a map");
+    };
+    let mut catalog: Vec<(String, Vec<String>)> = entries
+        .into_iter()
+        .map(|(key, template)| {
+            let NodeValue::Scalar { text, .. } = template.value else {
+                panic!("{}: the template is text", key.value);
+            };
+            let mut used: Vec<String> = text
+                .split('{')
+                .skip(1)
+                .filter_map(|tail| tail.split_once('}'))
+                .map(|(name, _)| name)
+                .filter(|name| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()))
+                .map(str::to_owned)
+                .collect();
+            used.sort();
+            used.dedup();
+            (key.value, used)
+        })
+        .collect();
+    catalog.sort();
+    let mut declared: Vec<(String, Vec<String>)> = Message::DECLARED
+        .iter()
+        .map(|(key, params)| {
+            let mut params: Vec<String> = params.iter().map(|p| (*p).to_owned()).collect();
+            params.sort();
+            ((*key).to_owned(), params)
+        })
+        .collect();
+    declared.sort();
+    assert_eq!(catalog, declared);
+}
+
+#[test]
+fn issues_carry_keys_and_params() {
+    let broken = parse_instance(b"name: [a\n");
+    let message = &broken.issues[0].message;
+    assert_eq!(message.key(), "yaml.invalid");
+    let params = message.params();
+    assert_eq!(params.len(), 1);
+    assert_eq!(params[0].0, "detail");
+    assert!(!params[0].1.is_empty());
+
+    let cases: [(String, &str, &str, &str); 4] = [
+        (
+            format!("id: {ID}\nname: a\nname: b\n"),
+            "yaml.key-repeated",
+            "key",
+            "name",
+        ),
+        (
+            format!("id: {ID}\nname: a\ntype: {OTHER}\nmystery: 1\n"),
+            "key.unknown",
+            "key",
+            "mystery",
+        ),
+        (
+            format!("name: a\ntype: {OTHER}\n"),
+            "field.missing",
+            "field",
+            "id",
+        ),
+        (
+            format!("id: {ID}\nname: a\ntype: {OTHER}\nobjects: [x]\n"),
+            "field.not-map",
+            "field",
+            "objects",
+        ),
+    ];
+    for (text, key, name, value) in cases {
+        let parsed = parse_instance(text.as_bytes());
+        let message = &parsed.issues[0].message;
+        assert_eq!(message.key(), key);
+        assert_eq!(message.params(), [(name, value.to_owned())], "{key}");
+    }
+
+    let oversized = vec![b'x'; 64 * 1024 * 1024 + 1];
+    let parsed = parse_instance(&oversized);
+    assert_eq!(parsed.issues[0].message.key(), "file.too-large");
+    assert_eq!(
+        parsed.issues[0].message.params(),
+        [("limit", "64".to_owned())]
+    );
 }

@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::message::Message;
+
 /// Position in the text: line and column from 1, column in characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Position {
@@ -73,7 +75,7 @@ impl IssueCode {
 pub struct Issue {
     pub code: IssueCode,
     pub at: Position,
-    pub message: String,
+    pub message: Message,
 }
 
 /// Result of parsing: what was read and the reasons.

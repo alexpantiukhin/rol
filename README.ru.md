@@ -27,14 +27,14 @@ ROL — формат текстовых файлов, которыми опис�
 Rust:
 
 ```toml
-rol-format = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
-rol-std = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
+rol-format = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.3.0" }
+rol-std = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.3.0" }
 ```
 
 TypeScript (только типы):
 
 ```sh
-npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.2.0
+npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.3.0
 ```
 
 ## Сборка и тесты

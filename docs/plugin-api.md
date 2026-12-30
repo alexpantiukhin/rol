@@ -357,8 +357,9 @@ relations: [ 33cc… ]
 
 The meaning is carried by the attribute in the description and its `description`, no value in the instance is needed. The plugin only enforces this meaning: it checks the ends and draws the frame and the line.
 
+The catalog `plugins/messages/en.json`:
+
 ```json
-// plugins/messages/en.json
 {
   "mark.has-value": "this is a mark, it has no value",
   "end.not-secure": "onlySecure: the end \"{name}\" has no secure attribute"
@@ -473,8 +474,9 @@ objects:
   - { id: 77ab…, place: { x: 40, y: 40 } }
 ```
 
+The catalog `plugins/messages/en.json`:
+
 ```json
-// plugins/messages/en.json
 {
   "text.required": "text is required",
   "text.too-short": "at least {min} characters are needed, now {length}"

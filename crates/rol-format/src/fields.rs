@@ -1,5 +1,6 @@
 //! Laying the tree out into fields: an error in one field does not cancel the others.
 
+use crate::message::Message;
 use crate::types::{
     Issue, IssueCode, Node, NodeValue, Parsed, PluginRef, PluginTarget, Position, Spanned,
 };
@@ -10,11 +11,11 @@ pub(crate) type Entries = Vec<(Spanned<String>, Node)>;
 pub(crate) struct Issues(Vec<Issue>);
 
 impl Issues {
-    pub(crate) fn invalid(&mut self, at: Position, message: impl Into<String>) {
+    pub(crate) fn invalid(&mut self, at: Position, message: Message) {
         self.0.push(Issue {
             code: IssueCode::InvalidStructure,
             at,
-            message: message.into(),
+            message,
         });
     }
 
@@ -26,7 +27,9 @@ impl Issues {
         self.0.push(Issue {
             code: IssueCode::UnknownKey,
             at: key.at,
-            message: format!("unknown key \"{}\"", key.value),
+            message: Message::KeyUnknown {
+                key: key.value.clone(),
+            },
         });
     }
 
@@ -57,7 +60,12 @@ impl Fields {
         match node.value {
             NodeValue::Map(entries) => Some(Fields::new(entries, node.at)),
             _ => {
-                issues.invalid(node.at, format!("{what}: a map is expected"));
+                issues.invalid(
+                    node.at,
+                    Message::FieldNotMap {
+                        field: what.to_owned(),
+                    },
+                );
                 None
             }
         }
@@ -115,7 +123,12 @@ impl Fields {
         match self.take(name) {
             Some(node) => scalar(node, name, issues, convert),
             None => {
-                issues.invalid(self.at, format!("missing required field \"{name}\""));
+                issues.invalid(
+                    self.at,
+                    Message::FieldMissing {
+                        field: name.to_owned(),
+                    },
+                );
                 None
             }
         }
@@ -129,7 +142,12 @@ impl Fields {
                 at: node.at,
             }),
             _ => {
-                issues.invalid(node.at, format!("\"{name}\": a list is expected"));
+                issues.invalid(
+                    node.at,
+                    Message::FieldNotList {
+                        field: name.to_owned(),
+                    },
+                );
                 None
             }
         }
@@ -152,7 +170,12 @@ pub(crate) fn scalar<T>(
         _ => None,
     };
     if converted.is_none() {
-        issues.invalid(node.at, format!("\"{name}\": invalid value"));
+        issues.invalid(
+            node.at,
+            Message::FieldInvalid {
+                field: name.to_owned(),
+            },
+        );
     }
     converted.map(|value| Spanned { value, at: node.at })
 }
@@ -207,13 +230,13 @@ pub(crate) fn element_root(bytes: &[u8], issues: &mut Issues) -> Option<Fields> 
             issues.push(Issue {
                 code: IssueCode::MultipleElements,
                 at,
-                message: "a list at the root: one file is one element".to_owned(),
+                message: Message::RootList {},
             });
             None
         }
         other => {
             let at = other.map_or(Position::START, |n| n.at);
-            issues.invalid(at, "a map is expected at the root");
+            issues.invalid(at, Message::RootNotMap {});
             None
         }
     }

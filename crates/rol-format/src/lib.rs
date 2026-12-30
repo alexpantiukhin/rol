@@ -6,12 +6,14 @@
 mod description;
 mod fields;
 mod instance;
+mod message;
 mod project;
 mod tree;
 mod types;
 
 pub use description::{AttributeDecl, Description, SettingDecl, SizeDecl, parse_description};
 pub use instance::{Instance, LineDecl, Placement, RelationEntry, ValueGroup, parse_instance};
+pub use message::{MESSAGES_EN, Message};
 pub use project::{
     FailOn, LibraryDecl, LibrarySource, LimitDecl, LockEntry, LockFile, ProjectFile, parse_lock,
     parse_project,

@@ -6,7 +6,7 @@ import { list, map, scalar } from "./support/inputs.ts";
 /** Numbers of batch entries the type gave a finding on. */
 function rejected(type: string, values: (Value | null)[], params: Params = null): number[] {
   const problems = std.valueTypes![type]!.check(values.map((value) => ({ value, params })));
-  for (const problem of problems) expect(problem.message).not.toBe("");
+  for (const problem of problems) expect(problem.message.key).toMatch(/^(value|params)\./);
   return problems.map((problem) => problem.index).sort((a, b) => a - b);
 }
 
@@ -71,5 +71,24 @@ describe("std value types", () => {
       }
     }
     expect(rejected("choice", [scalar("dev"), null], map({ values: scalar("dev") }))).toEqual([0, 1]);
+  });
+
+  it("value types: findings carry keys and params", () => {
+    const of = (type: string, value: Value | null, params: Params = null) =>
+      std.valueTypes![type]!.check([{ value, params }])[0]?.message;
+    expect(of("integer", scalar("abc"))).toEqual({ key: "value.not-integer", params: { value: "abc" } });
+    expect(of("integer", scalar("{value}"))).toEqual({ key: "value.not-integer", params: { value: "{value}" } });
+    expect(of("number", scalar("x"))?.key).toBe("value.not-number");
+    expect(of("boolean", scalar("x"))?.key).toBe("value.not-boolean");
+    expect(of("date", scalar("x"))?.key).toBe("value.not-date");
+    expect(of("string", list(scalar("a")))).toEqual({ key: "value.not-scalar", params: { type: "string" } });
+    expect(of("choice", scalar("x"), map({ values: list(scalar("a, b"), scalar("c")) })))
+      .toEqual({ key: "value.not-in-list", params: { value: "x", values: ["a, b", "c"] } });
+    expect(of("string", null, map({ required: scalar("true") }))).toEqual({ key: "value.required", params: {} });
+    expect(of("string", null, map({ required: scalar("maybe") })))
+      .toEqual({ key: "params.required-not-boolean", params: {} });
+    expect(of("string", null, map({ typo: scalar("1") })))
+      .toEqual({ key: "params.unknown", params: { type: "string", expected: ["required"] } });
+    expect(of("choice", null)).toEqual({ key: "params.choice-values", params: {} });
   });
 });

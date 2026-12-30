@@ -19,7 +19,21 @@ pub const FILES: &[(&str, &[u8])] = files![
     "plugins/explain.ts",
     "plugins/free.ts",
     "plugins/lines.ts",
+    "plugins/messages.ts",
+    "plugins/messages/en.json",
     "plugins/params.ts",
     "plugins/std.ts",
     "plugins/values.ts",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::FILES;
+
+    #[test]
+    fn ships_the_message_catalog() {
+        for path in ["plugins/messages.ts", "plugins/messages/en.json"] {
+            assert!(FILES.iter().any(|(name, _)| *name == path), "{path}");
+        }
+    }
+}

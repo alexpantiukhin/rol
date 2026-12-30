@@ -1,6 +1,7 @@
 //! Instance file from `instances/`.
 
 use crate::fields::{Fields, Issues, element_root, scalar, text};
+use crate::message::Message;
 use crate::types::{
     Id, Node, NodeValue, Parsed, Position, Spanned, TypeRef, VariantRef, is_library_name,
     is_version,
@@ -109,7 +110,12 @@ fn read(mut fields: Fields, issues: &mut Issues) -> Option<Instance> {
                     .map(|(k, v)| (k, (!v.is_null()).then_some(v)))
                     .collect(),
             }),
-            _ => issues.invalid(node.at, format!("\"{}\": a map is expected", key.value)),
+            _ => issues.invalid(
+                node.at,
+                Message::FieldNotMap {
+                    field: key.value.clone(),
+                },
+            ),
         }
     }
     Some(Instance {
@@ -168,7 +174,12 @@ fn placement(node: Node, entry: u32, issues: &mut Issues) -> Option<Placement> {
                 .map(|(k, v)| (k, (!v.is_null()).then_some(v)))
                 .collect(),
             _ => {
-                issues.invalid(node.at, "\"view\": a map is expected");
+                issues.invalid(
+                    node.at,
+                    Message::FieldNotMap {
+                        field: "view".to_owned(),
+                    },
+                );
                 Vec::new()
             }
         },
@@ -223,12 +234,12 @@ fn line(node: Node, issues: &mut Issues) -> Option<LineDecl> {
                 .collect();
             let found = <[_; 2]>::try_from(refs).ok().filter(|_| two);
             if found.is_none() {
-                issues.invalid(list.at, "\"ends\" of a line: two variants are expected");
+                issues.invalid(list.at, Message::LineEndsCount {});
             }
             found
         }
         None => {
-            issues.invalid(at, "a line has no \"ends\"");
+            issues.invalid(at, Message::LineEndsMissing {});
             None
         }
     };

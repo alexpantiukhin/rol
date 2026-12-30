@@ -2,6 +2,8 @@
 
 The preinstalled ROL plugin: basic value types, free layout, routes and a card view.
 
+Its findings and explanations are message keys with parameters; the templates are in `messages/`.
+
 ## Value types
 
 An attribute gets a type by the reference `std@1.0/<name>`. Each type understands `params: { required: true }`: without a value or with an empty value the attribute gets a finding. Without `required` an unfilled value fits. An unknown key in `params` or an invalid value of it is a finding on every value of the attribute.

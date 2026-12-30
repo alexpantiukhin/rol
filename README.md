@@ -27,14 +27,14 @@ ROL is a format of text files that describe objects, their nesting and their rel
 Rust:
 
 ```toml
-rol-format = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
-rol-std = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
+rol-format = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.3.0" }
+rol-std = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.3.0" }
 ```
 
 TypeScript (types only):
 
 ```sh
-npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.2.0
+npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.3.0
 ```
 
 ## Build and tests

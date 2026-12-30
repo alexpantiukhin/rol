@@ -7,9 +7,29 @@ Version: `1` (the `api` field). Types are in [index.d.ts](../plugins/api/index.d
 - Producer: a plugin, a TypeScript module that `plugin` in a library's `project.rol` points to. A program may execute only the library named `std`.
 - Consumer: a program that reads a ROL project (below, "the program" or "the core"). Plugin documentation is read by a person and an agent.
 
+## Messages
+
+Neither the program's parser nor a plugin gives ready text to the user: a finding and a line of an explanation are a key with parameters, and whoever shows it renders it in the user's language.
+
+```ts
+interface Message { key: string; params: Record<string, Param> }
+type Param = string | Message | Param[];
+```
+
+- A key matches `[a-z0-9]+([.-][a-z0-9]+)*`. The key `doc` is reserved for [documentation](#documentation).
+- `params` is always present, `{}` when there are none.
+- Keys belong to the plugin that returned them. The program passes on which plugin that is (`library@version` or the project), so plugins need no prefixes.
+- A message without a valid `key` or `params` fails the call the same way a wrong answer type does.
+
+**Catalogs.** A plugin keeps its templates in `plugins/messages/en.json`, other languages in `plugins/messages/<tag>.json` with a BCP 47 tag such as `ru` or `pt-BR`: UTF-8, one flat JSON object from key to template, up to 1 MB each. Like the README they are read without running the plugin. A missing catalog or entry is not an error: the key is shown.
+
+**Rendering.** A placeholder is `{name}` without spaces; it is replaced by the parameter `name`: a string as is, a message rendered by the same rule, a list as its items joined by `, `. The replacement is one pass: the inserted text is not expanded again. A placeholder with no parameter stays as written, and so does any other brace.
+
+The parser's messages use the same shape and rule: [project-format.md, "Parser messages"](project-format.md#parser-messages).
+
 ## Documentation
 
-It is desirable to supply documentation with a plugin, the file `plugins/README.md` ([rule](project-format.md#project-folder)); if it is absent there is neither an error nor a warning. It is plain text: the program returns it on request without running the plugin, including for plugins this version of the program does not execute. If there is none, the program says so on request. Good documentation says what each name in the plugin sections does, what `params` it has and which rules the plugin checks. The business meaning of attributes is described not here but in the rol: in their `description`.
+It is desirable to supply documentation with a plugin, the file `plugins/README.md` ([rule](project-format.md#project-folder)); if it is absent there is neither an error nor a warning. It is the English value of the key `doc`; translations are `plugins/README.<tag>.md`, and `README.md` stands in for a missing one. On request the program returns `{ key: "doc", params: {} }` without running the plugin, including for plugins this version of the program does not execute, and whoever shows it takes the text from the file of the user's language. `doc` does not appear in the JSON catalogs. If there is no documentation, the program says so on request. Good documentation says what each name in the plugin sections does, what `params` it has and which rules the plugin checks. The business meaning of attributes is described not here but in the rol: in their `description`.
 
 ## Format
 
@@ -44,7 +64,7 @@ The core does not know whether an attribute is required. It passes to the type e
   - an instance and a variant are own if their description is;
   - a view setting of an own variant is own by the same rule as an attribute: an own type, or declared by a description from the plugin's library. It does not make a description own.
 - **What is passed about an element.** For an own one, its own attributes and their written values, for a variant, the written values of its own settings. For a foreign one, attributes and settings are empty: the plugin does not know their meaning; id, name, description, ends and place among variants remain. An own element has no foreign attributes and settings either; for an own attribute with a foreign type, `type` and `params` are `null`; there is no `own` group either: the description does not declare its attributes.
-- **Finding addressee.** The model shows more than can be named in an answer. A finding is put only on an own Object, Relation or Layer: on a description (`at: "description"`) or on an instance (`at: "instance"`) whose description has `own: true`. A placement is never an addressee, even an own one, and a foreign one even less so: it is named in the `message` of a finding on an own element. For example, a foreign Relation breaks a rule: the own Object at its end gets the finding; a placement is wrong: its Object gets it, or, if the Layer is own, the Layer itself, and the text names the Layer and the variant number.
+- **Finding addressee.** The model shows more than can be named in an answer. A finding is put only on an own Object, Relation or Layer: on a description (`at: "description"`) or on an instance (`at: "instance"`) whose description has `own: true`. A placement is never an addressee, even an own one, and a foreign one even less so: it is named in the `params` of the message of a finding on an own element. For example, a foreign Relation breaks a rule: the own Object at its end gets the finding; a placement is wrong: its Object gets it, or, if the Layer is own, the Layer itself, and the message names the Layer and the variant number.
 - **A Layer managed by a plugin.** A Layer description is the same as for an Object and a Relation: the plugin gives the types of its attributes and the layout, may explain it and judge it by project rules. Whether it is own is decided by the same definition above.
 - **Invalid answer.** Another addressee, an unknown `at`, a number outside the list, a missing or unknown `level`: the whole check of this plugin is considered failed: `rules-unchecked` goes into the list.
 - **What is in the model.** The core assembles it in steps and goes no further than them:
@@ -68,14 +88,14 @@ The plugin returns only data: the program draws the line, SVG and CSS from a plu
 
 ## Explaining a description
 
-`explain` receives one description (rol) and returns Markdown text: how this plugin checks its values and rules and how it shows it. The plugin does not say what the description means for the business: that is said in the rol itself, by its attributes and `description`. The section is optional: without it a reason stands instead of the text, and the documentation and `description` remain.
+`explain` receives one description (rol) and returns a list of [messages](#messages), one block of Markdown each, shown joined with line breaks; a template may contain line breaks itself. They say how this plugin checks its values and rules and how it shows it. The plugin does not say what the description means for the business: that is said in the rol itself, by its attributes and `description`. The section is optional: without it a reason stands instead of the text, and the documentation and `description` remain.
 
 - **Which descriptions are asked about.** The ones the plugin manages: its [own](#project-model-rules) and those it gives a view, layout, route or setting type to, defaults included. The plugin need not be connected to the project itself for this. Extending a foreign base does not make it own: if the extension lies in another library, inherits no attributes of the plugin and takes nothing from it, the plugin explains only the base. The asker sees this list in `manages`.
 - **Broken chain.** The base lies in a library that did not get into the model, so there is no way to learn which attributes are inherited from it. Therefore the plugin of that library is considered to manage all links of the chain that are in the model, and names the reason instead of text.
 - **What is passed.** The kind of the description, `ref`, name, `description`, own attributes with types, `params` and `description`, and what the description takes from this plugin. There are no foreign attributes, instances or their values.
 - **Several plugins.** Several plugins may manage a description. Each is asked separately, and each speaks only about its own; the program does not compose a common answer.
-- **When it is called.** Only on request; checking and showing a Layer do not call it. The common call limits apply, the answer is up to 64 KB.
-- **If it fails.** An exception, a limit, an answer that is not text or is larger than 64 KB: a reason stands instead of the text. The list of findings and the diagram do not change. Where a program executes only `std`, the others have a reason instead of text.
+- **When it is called.** Only on request; checking and showing a Layer do not call it. The common call limits apply, the JSON of the answer is up to 64 KB.
+- **If it fails.** An exception, a limit, an answer that is not a list of messages or is larger than 64 KB: a reason stands instead of the text. The list of findings and the diagram do not change. Where a program executes only `std`, the others have a reason instead of text.
 
 ## Names of the preinstalled `std` 1.0 plugin
 
@@ -91,6 +111,32 @@ The plugin returns only data: the program draws the line, SVG and CSS from a plu
 The shipped `std` has no `lineViews` and `project` sections, so there are no `look` and `project.check` calls either. A `std` of another version follows the common rules of this contract: if it has these sections, they work, within [the same limits](#limits).
 
 Each `std` type has a `required` parameter: with `params: { required: true }` an unfilled value is a finding, without it it is not. Unfilled means there is [no value](project-format.md#no-value) or its text is empty; the type then checks nothing else. `string` accepts any scalar, including a number without quotes: `1234567890` is a text of ten characters; it does not accept a list or a map. An unknown key in `params` or an invalid value of it is a finding on every value of this attribute: otherwise a typo would silently cancel the requirement.
+
+### Message keys of `std`
+
+| Key | Params |
+|---|---|
+| `params.unknown` | `type`, `expected` (list) |
+| `params.required-not-boolean`, `params.choice-values` | |
+| `value.required` | |
+| `value.not-scalar` | `type` |
+| `value.not-integer`, `value.not-number`, `value.not-boolean`, `value.not-date` | `value` |
+| `value.not-in-list` | `value`, `values` (list) |
+| `place.invalid`, `size.invalid` | |
+| `explain.title` | `name` |
+| `explain.attributes`, `explain.display` | |
+| `explain.attribute-untyped` | `name` |
+| `explain.attribute` | `name`, `type`, `kind` (message), `requiredness` (message) |
+| `explain.attribute-list` | `name`, `type`, `kind`, `requiredness`, `values` (list) |
+| `explain.attribute-broken` | `name`, `type`, `kind`, `problem` (message) |
+| `explain.kind.string`, `.integer`, `.number`, `.boolean`, `.date`, `.choice`, `.other` | |
+| `explain.required`, `explain.optional` | |
+| `explain.layout` | `name`, `auto` (message) |
+| `explain.auto-grid`, `explain.auto-layers` | |
+| `explain.route` | `name`, `how` (message) |
+| `explain.route.straight`, `.orthogonal`, `.avoid`, `.other` | |
+| `explain.view` | `name` |
+| `explain.setting` | `setting`, `type` |
 
 ## Errors
 
@@ -181,7 +227,7 @@ Placements are in the [standard order](project-format.md#standard-order), and on
 | Project model for `project.check` | No separate limit: call time and memory apply |
 | Entries of one `look` | No separate limit: call time and memory apply |
 | HTML of one element / view CSS | 64 KB / 256 KB |
-| `explain` answer / plugin documentation | 64 KB / 1 MB |
+| `explain` answer / plugin documentation / one message catalog | 64 KB / 1 MB / 1 MB |
 
 ## Examples
 
@@ -212,7 +258,7 @@ export const lineCount = (s: string, width: number) =>
 
 ### A Relation connects only Objects with the required attribute
 
-The `net` library version 1.0 consists of `project.rol` and a `plugins/` folder with the files `net.ts`, `common.ts` and `README.md`. It lies in a registry folder next to the project.
+The `net` library version 1.0 consists of `project.rol` and a `plugins/` folder with the files `net.ts`, `common.ts`, `messages/en.json` and `README.md`. It lies in a registry folder next to the project.
 
 The plugin has `plugins/README.md`:
 
@@ -311,6 +357,15 @@ relations: [ 33cc… ]
 
 The meaning is carried by the attribute in the description and its `description`, no value in the instance is needed. The plugin only enforces this meaning: it checks the ends and draws the frame and the line.
 
+The catalog `plugins/messages/en.json`:
+
+```json
+{
+  "mark.has-value": "this is a mark, it has no value",
+  "end.not-secure": "onlySecure: the end \"{name}\" has no secure attribute"
+}
+```
+
 ```ts
 // plugins/net.ts
 import type { Model, Plugin, ValueType, View } from "@rol/plugin-api";
@@ -318,7 +373,7 @@ import { CHAR, LINE, TEXT, escapeHtml, lineCount } from "./common.ts";
 
 const mark: ValueType = {
   check: (batch) => batch.flatMap(({ value }, index) =>
-    value === null ? [] : [{ index, message: "this is a mark, it has no value" }]),
+    value === null ? [] : [{ index, message: { key: "mark.has-value", params: {} } }]),
 };
 const has = (m: Model, i: number, type: string) =>
   m.descriptions[m.instances[i].description].attributes.some((a) => a.type === type);
@@ -342,7 +397,7 @@ export default {
       relation.ends === null || !has(m, index, "onlySecure") ? [] :
         [...new Set(relation.ends)].filter((end) => !has(m, end, "secure")).map((end) => ({
           at: "instance" as const, index, level: "error" as const,
-          message: `onlySecure: the end "${m.instances[end].name}" has no secure attribute`,
+          message: { key: "end.not-secure", params: { name: m.instances[end].name } },
         }))),
   },
   lineViews: {
@@ -355,12 +410,12 @@ export default {
 1. The core reads the files. It does not know what `secure` and `onlySecure` mean.
 2. The type `secure` or `onlySecure` gets one entry per instance, `value` is `null`, there are no findings.
 3. The project connected `net` itself, so `project.check` is called. "Mail" is a foreign Object: it got into the model as an end of an own Relation, with empty `attributes` in its description.
-4. The list has `rule-violated` at `instances/link.rol` with the text "onlySecure: the end "Mail" has no secure attribute". The plugin named the level `error`, so CI does not pass.
+4. The list has `rule-violated` at `instances/link.rol` with the message `end.not-secure` and `name: "Mail"`, which the English catalog renders as `onlySecure: the end "Mail" has no secure attribute`. The plugin named the level `error`, so CI does not pass.
 5. On the Layer "Exchange", "Archive" is drawn by `secureCard`: a name in a green frame, 160 by 64, the default size in `free`; the view itself needs only height 32. The program draws the line: green, thickness 3, dashed. The violation does not prevent showing.
 
 ### Required text inside an ellipse
 
-The project's own plugin: the files `note.ts`, `common.ts` and `README.md` in the `plugins/` folder; a reference to it is the name alone. `README.md`:
+The project's own plugin: the files `note.ts`, `common.ts`, `messages/en.json` and `README.md` in the `plugins/` folder; a reference to it is the name alone. `README.md`:
 
 ```md
 # note
@@ -419,6 +474,15 @@ objects:
   - { id: 77ab…, place: { x: 40, y: 40 } }
 ```
 
+The catalog `plugins/messages/en.json`:
+
+```json
+{
+  "text.required": "text is required",
+  "text.too-short": "at least {min} characters are needed, now {length}"
+}
+```
+
 ```ts
 // plugins/note.ts
 import type { Plugin, ViewContent } from "@rol/plugin-api";
@@ -437,9 +501,10 @@ export default {
         const length = [...text(value)].length;
         const min = Number(param(params, "minLength") || 0);
         if (length === 0) {
-          return param(params, "required") === "true" ? [{ index, message: "text is required" }] : [];
+          return param(params, "required") === "true" ? [{ index, message: { key: "text.required", params: {} } }] : [];
         }
-        return length < min ? [{ index, message: `at least ${min} characters are needed, now ${length}` }] : [];
+        const short = { key: "text.too-short", params: { min: String(min), length: String(length) } };
+        return length < min ? [{ index, message: short }] : [];
       }),
     },
   },
@@ -461,8 +526,8 @@ export default {
 ```
 
 1. `caption` is written and is not shorter than 10 characters: no findings. On the Layer "Week plan", at width 240 from the description a line takes at least 8 characters, 4 lines are allotted for 26 characters, the ellipse is 240 by 116: the content needs more than the 100 from the description.
-2. `caption: Too few`: `value-invalid` on this value: "at least 10 characters are needed, now 7".
-3. The attribute is absent or has no value, for example `caption: null`: the type gets `null`; `value-invalid` positioned at the start of the instance file: "text is required". The project opens, the ellipse is empty.
+2. `caption: Too few`: `value-invalid` on this value: `text.too-short` with `min: "10"` and `length: "7"`, in English "at least 10 characters are needed, now 7".
+3. The attribute is absent or has no value, for example `caption: null`: the type gets `null`; `value-invalid` positioned at the start of the instance file: `text.required`. The project opens, the ellipse is empty.
 4. The plugin is broken:
 
 | What failed | In the list | On the Layer |
@@ -477,11 +542,12 @@ The view gets the attributes from the core and keeps spaces and line breaks, so 
 
 `api` is the major version. A new optional section or field is a compatible change. A new value on the input of a plugin that it is not ready for is incompatible and needs a new major version. The previous major version is supported for one more major version of ROL.
 
-Before ROL version 1.0 the promise does not apply, and `api` stays `1` even with an incompatible change. There are four such changes:
+Before ROL version 1.0 the promise does not apply, and `api` stays `1` even with an incompatible change. There are five such changes:
 
 - `check` of a value type gets `value: null` for an unfilled attribute, there were no such entries before. A handler that reads `value.kind` right away will throw on `null`, and all values of the plugin will become unchecked. So every handler first checks for `null` and decides whether it is a finding.
 - `project.check` names `level` in every finding, there was no such field before. An answer without `level` is invalid: instead of violations the list has one `rules-unchecked`. There is no default level.
 - Attribute groups of libraries come with the version, `base@1.5`; before they came without it.
 - `project.check` puts a finding only on a description or an instance: an Object, Relation or Layer. `at: "variant"` used to be accepted, now such an answer is invalid.
+- `message` of a finding and the answer of `explain` are [messages](#messages) with keys; they used to be text, and a text answer is now invalid.
 
 There are no released plugins yet. `std` is released with the `null` check from the start, the shipped `std` has no `project` section.

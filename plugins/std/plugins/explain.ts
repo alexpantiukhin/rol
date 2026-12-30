@@ -1,51 +1,55 @@
 // Explanation of a description in words: the rules are taken from params.
-import type { ExplainAttribute, ExplainRequest, Explainer } from "@rol/plugin-api";
+import type { ExplainAttribute, ExplainRequest, Explainer, Message } from "@rol/plugin-api";
+import { message } from "./messages.ts";
 import { entry, text } from "./params.ts";
 import { rules } from "./values.ts";
 
-const values: Record<string, string> = {
-  string: "any text",
-  integer: "a whole number",
-  number: "a number",
-  boolean: "true or false",
-  date: "a date as YYYY-MM-DD",
-  choice: "one value from the list",
+const kinds: Record<string, Message> = {
+  string: message("explain.kind.string", {}),
+  integer: message("explain.kind.integer", {}),
+  number: message("explain.kind.number", {}),
+  boolean: message("explain.kind.boolean", {}),
+  date: message("explain.kind.date", {}),
+  choice: message("explain.kind.choice", {}),
 };
 
-function attribute({ name, type, params }: ExplainAttribute): string {
-  if (type === null) return `- ${name}: any value, optional`;
+const ways: Record<string, Message> = {
+  straight: message("explain.route.straight", {}),
+  orthogonal: message("explain.route.orthogonal", {}),
+  avoid: message("explain.route.avoid", {}),
+};
+
+/** A name of another plugin may coincide with a member of every object, such as "constructor". */
+const known = (table: Record<string, Message>, name: string, other: Message): Message =>
+  Object.hasOwn(table, name) ? table[name]! : other;
+
+function attribute({ name, type, params }: ExplainAttribute): Message {
+  if (type === null) return message("explain.attribute-untyped", { name });
   const own = rules(type, params);
-  const kind = `${type} (${values[type] ?? "a type of another plugin"})`;
-  if (typeof own === "string") return `- ${name}: ${kind}; ${own}, so any value will get a finding`;
-  const list = own.values.length > 0 ? `: ${own.values.join(", ")}` : "";
-  return `- ${name}: ${kind}${list}; ${own.required ? "required" : "optional"}`;
+  const kind = known(kinds, type, message("explain.kind.other", {}));
+  if ("key" in own) return message("explain.attribute-broken", { name, type, kind, problem: own });
+  const requiredness = message(own.required ? "explain.required" : "explain.optional", {});
+  return own.values.length > 0
+    ? message("explain.attribute-list", { name, type, kind, values: own.values, requiredness })
+    : message("explain.attribute", { name, type, kind, requiredness });
 }
 
-function use({ slot, setting, name, params }: ExplainRequest["uses"][number]): string {
+function use({ slot, setting, name, params }: ExplainRequest["uses"][number]): Message {
   if (slot === "layout") {
-    const auto = text(entry(params, "auto")) === "grid"
-      ? "in a grid"
-      : "in layers along the links (layers), and in a grid when there are no links";
-    return `- Layout ${name}: given places do not move, the other children are arranged ${auto}`;
+    const grid = text(entry(params, "auto")) === "grid";
+    return message("explain.layout", { name, auto: message(grid ? "explain.auto-grid" : "explain.auto-layers", {}) });
   }
   if (slot === "route") {
-    const how: Record<string, string> = {
-      straight: "as a straight polyline",
-      orthogonal: "at right angles",
-      avoid: "at right angles around foreign elements",
-    };
-    return `- Route ${name}: the line goes ${how[name] ?? "by the rules of its plugin"}`;
+    return message("explain.route", { name, how: known(ways, name, message("explain.route.other", {})) });
   }
-  if (slot === "view") return `- View ${name}: a card with the instance name and the description name`;
-  return `- View setting ${setting}: type ${name}`;
+  if (slot === "view") return message("explain.view", { name });
+  return message("explain.setting", { setting: setting ?? "", type: name });
 }
 
 export const explain: Explainer = {
-  explain: (rol) =>
-    [
-      `## ${rol.name}`,
-      ...(rol.attributes.length > 0 ? ["", "Attribute values:", "", ...rol.attributes.map(attribute)] : []),
-      ...(rol.uses.length > 0 ? ["", "Display:", "", ...rol.uses.map(use)] : []),
-      "",
-    ].join("\n"),
+  explain: (rol) => [
+    message("explain.title", { name: rol.name }),
+    ...(rol.attributes.length > 0 ? [message("explain.attributes", {}), ...rol.attributes.map(attribute)] : []),
+    ...(rol.uses.length > 0 ? [message("explain.display", {}), ...rol.uses.map(use)] : []),
+  ],
 };

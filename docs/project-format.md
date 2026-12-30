@@ -34,12 +34,12 @@ Files with the `.rol` extension in UTF-8 (BOM and CRLF are accepted when reading
 | `lock.rol` | Library hashes | yes |
 | `relations/`, `objects/`, `layers/` | Descriptions, one per file; any subfolders | yes |
 | `instances/` | Instances of all three kinds, one per file; any subfolders | yes |
-| `plugins/` | Plugin code in TypeScript and, if there is one, its documentation `README.md`; when the project supplies a plugin | yes |
+| `plugins/` | Plugin code in TypeScript, its [message catalogs](plugin-api.md#messages) `messages/*.json` and, if there is one, its documentation `README.md` and `README.<tag>.md`; when the project supplies a plugin | yes |
 | `dependencies/` | Copies of libraries | no |
 
-In the system folders only `*.rol` files are read (in `plugins/`, `*.ts` and `README.md`). Symbolic links are not followed: a file behind a link is reported as unreadable.
+In the system folders only `*.rol` files are read (in `plugins/`, `*.ts`, `messages/*.json`, `README.md` and `README.<tag>.md`). Symbolic links are not followed: a file behind a link is reported as unreadable.
 
-**Plugin documentation** is the file `plugins/README.md`: Markdown in UTF-8, up to 1 MB; there is no separate key for it. It is desirable and, when present, ships with the plugin. If the file is absent, empty or unreadable, there is neither an error nor a warning; on request the program answers that there is no documentation and names the reason. The program returns the text as is and opens no links from it, so everything needed is in this file.
+**Plugin documentation** is the file `plugins/README.md`, in English, with translations in `plugins/README.<tag>.md`: Markdown in UTF-8, up to 1 MB each; the project files have no field for it. It is desirable and, when present, ships with the plugin together with the message catalogs. If the file is absent, empty or unreadable, there is neither an error nor a warning; on request the program answers that there is no documentation and names the reason. The program answers with the key `doc` ([plugin-api.md](plugin-api.md#documentation)); the text is taken from the file as is and no links are opened from it, so everything needed is in this file.
 
 ## Common types
 
@@ -181,6 +181,32 @@ On `ends` and `objects` see [above](#instance-instances).
 - The id of an instance is unique in the project across all kinds, the id of a description in the project or in a library version. A repeat is an error, and where a reference then leads is decided by the program.
 - An unknown key is not dropped silently: it gives an `unknown-key` warning.
 - The program changes no project file except `lock.rol`.
+
+## Parser messages
+
+The parser gives no text: a reason is a code, a position and a message of a key with parameters. The English templates are in `crates/rol-format/messages/en.json`; how a template is rendered, see [plugin-api.md, "Messages"](plugin-api.md#messages).
+
+| Key | Params | Code |
+|---|---|---|
+| `file.too-large` | `limit` (MB) | `file-unreadable` |
+| `file.not-utf8` | | `file-unreadable` |
+| `yaml.invalid` | `detail` | `file-unreadable` |
+| `yaml.alias`, `yaml.anchor`, `yaml.tag` | | `file-unreadable` |
+| `yaml.too-deep` | `limit` | `file-unreadable` |
+| `yaml.key-not-scalar` | | `file-unreadable` |
+| `yaml.key-repeated` | `key` | `file-unreadable` |
+| `yaml.many-documents` | | `multiple-elements` |
+| `root.list` | | `multiple-elements` |
+| `root.not-map` | | `invalid-structure` |
+| `field.not-map`, `field.not-list`, `field.invalid`, `field.missing` | `field` | `invalid-structure` |
+| `line.ends-count`, `line.ends-missing` | | `invalid-structure` |
+| `library.two-sources`, `library.no-source` | | `invalid-structure` |
+| `lock.no-libraries` | | `invalid-structure` |
+| `format.missing` | | `invalid-structure` |
+| `format.unknown` | | `format-unsupported` |
+| `key.unknown` | `key` | `unknown-key` |
+
+`detail` is the diagnostic of the YAML library: English, not translated, empty when the library gives none. A catalog may leave it out of the template.
 
 ## Versioning
 

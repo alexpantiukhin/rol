@@ -168,7 +168,10 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
         );
         assert_eq!(codes(&parsed.issues), [code], "{case}");
         let place = parsed.issues[0].at;
-        assert!(place.line >= 1 && place.column >= 1, "{case}: positions start at 1");
+        assert!(
+            place.line >= 1 && place.column >= 1,
+            "{case}: positions start at 1"
+        );
         if let Some(line) = line {
             assert_eq!(place.line, line, "{case}");
         }
@@ -182,7 +185,10 @@ fn parse_forbidden_yaml_feature_reports_unreadable() {
 fn parse_invalid_required_field_keeps_rest() {
     let text = format!("id: not-a-guid\nname: a\ntype: {OTHER}\n");
     let parsed = parse_instance(text.as_bytes());
-    assert!(parsed.value.is_none(), "a file without id does not enter the model");
+    assert!(
+        parsed.value.is_none(),
+        "a file without id does not enter the model"
+    );
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
     assert_eq!(parsed.issues[0].at, at(1, 5));
 
@@ -201,7 +207,9 @@ fn parse_invalid_required_field_keeps_rest() {
     let parsed = parse_instance(text.as_bytes());
     assert_eq!(codes(&parsed.issues), [IssueCode::InvalidStructure]);
     assert_eq!(parsed.issues[0].at.line, 3);
-    let instance = parsed.value.expect("an instance with an invalid type is in the model");
+    let instance = parsed
+        .value
+        .expect("an instance with an invalid type is in the model");
     assert_eq!(instance.name.value, "a");
     assert!(instance.r#type.is_none());
     assert_eq!(instance.groups.len(), 1);

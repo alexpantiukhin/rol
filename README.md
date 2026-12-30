@@ -1,16 +1,17 @@
 # ROL — Relations Objects Layers
 
-[English](#english) | [Русский](#русский)
-
-<a id="english"></a>
-
-## English
-
-[Русский](#русский)
+**English** | [Русский](README.ru.md)
 
 ROL is a format of text files that describe objects, their nesting and their relations in different views (layers). The files live in git; a program that reads them checks the model and builds diagrams from it.
 
-### What is here
+## Contents
+
+- [What is here](#what-is-here)
+- [Using it](#using-it)
+- [Build and tests](#build-and-tests)
+- [License](#license)
+
+## What is here
 
 | Path | What it is |
 |---|---|
@@ -21,7 +22,7 @@ ROL is a format of text files that describe objects, their nesting and their rel
 | `docs/project-format.md` | Description of the project file format |
 | `docs/plugin-api.md` | Plugin execution rules |
 
-### Using it
+## Using it
 
 Rust:
 
@@ -36,7 +37,7 @@ TypeScript (types only):
 npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.2.0
 ```
 
-### Build and tests
+## Build and tests
 
 ```sh
 cargo fmt --all --check
@@ -47,55 +48,6 @@ npm run typecheck
 npm test
 ```
 
-### License
+## License
 
 MIT, see [LICENSE](LICENSE).
-
-<a id="русский"></a>
-
-## Русский
-
-[English](#english)
-
-ROL — формат текстовых файлов, которыми описывают объекты, их вложенность и связи в разных разрезах (слоях). Файлы лежат в git; читающая их программа проверяет модель и строит по ней схемы.
-
-### Что здесь
-
-| Путь | Что это |
-|---|---|
-| `crates/rol-format` | Крейт Rust: разбор файлов `.rol` |
-| `plugins/api` | Типы API плагинов на TypeScript, пакет `@rol/plugin-api` |
-| `plugins/std` | Базовый плагин `std`: типы значений, раскладка, маршруты, вид; крейт `rol-std` отдаёт его файлы для встраивания |
-| `plugins/std-tests` | Тесты плагина |
-| `docs/project-format.md` | Описание формата файлов проекта (на английском) |
-| `docs/plugin-api.md` | Правила исполнения плагинов (на английском) |
-
-### Подключение
-
-Rust:
-
-```toml
-rol-format = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
-rol-std = { git = "https://github.com/alexpantiukhin/rol", tag = "v0.2.0" }
-```
-
-TypeScript (только типы):
-
-```sh
-npm install --save-dev git+https://github.com/alexpantiukhin/rol.git#v0.2.0
-```
-
-### Сборка и тесты
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-npm ci
-npm run typecheck
-npm test
-```
-
-### Лицензия
-
-MIT, см. [LICENSE](LICENSE).

@@ -101,6 +101,7 @@ describe("free layout", () => {
       { place: null, size: map({ width: scalar("10"), height: scalar("10"), span: scalar("2") }), params: null },
     ]);
     expect(problems.map((p) => p.index)).toEqual([1, 2, 3]);
+    expect(problems.map((p) => p.message.key)).toEqual(["place.invalid", "place.invalid", "size.invalid"]);
   });
 
   it("free layout: an empty container and extreme numbers", () => {

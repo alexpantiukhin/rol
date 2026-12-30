@@ -16,7 +16,7 @@ function attribute({ name, type, params }: ExplainAttribute): string {
   if (type === null) return `- ${name}: any value, optional`;
   const own = rules(type, params);
   const kind = `${type} (${values[type] ?? "a type of another plugin"})`;
-  if (typeof own === "string") return `- ${name}: ${kind}; ${own}, so any value will get a finding`;
+  if ("key" in own) return `- ${name}: ${kind}; ${own.key}, so any value will get a finding`;
   const list = own.values.length > 0 ? `: ${own.values.join(", ")}` : "";
   return `- ${name}: ${kind}${list}; ${own.required ? "required" : "optional"}`;
 }

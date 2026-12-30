@@ -1,5 +1,6 @@
 // Free layout: given places do not move, the rest are put in layers or in a grid.
 import type { Box, Layout, LayoutChild, LayoutRequest, LayoutResult, Point, Problem, Size, Value } from "@rol/plugin-api";
+import { message } from "./messages.ts";
 import { entry, number, onlyKeys, round, roundUp, text } from "./params.ts";
 
 const WIDTH = 160;
@@ -198,12 +199,12 @@ export const free: Layout = {
     const problems: Problem[] = [];
     batch.forEach(({ place, size }, index) => {
       if (place !== null && (fixedPlace(place) === null || !onlyKeys(place, ["x", "y"]))) {
-        problems.push({ index, message: "place not understood: expected { x, y } with numbers" });
+        problems.push({ index, message: message("place.invalid", {}) });
       } else if (
         size !== null &&
         (side(size, "width") === null || side(size, "height") === null || !onlyKeys(size, ["width", "height"]))
       ) {
-        problems.push({ index, message: "size not understood: expected { width, height } with numbers greater than zero" });
+        problems.push({ index, message: message("size.invalid", {}) });
       }
     });
     return problems;

@@ -12,8 +12,12 @@ export type Value =
 /** params from the plugin reference in a description. */
 export type Params = Value | null;
 
+/** A user-facing message: a key of the plugin's catalog and the values for its template. */
+export interface Message { key: string; params: Record<string, Param> }
+export type Param = string | Message | Param[];
+
 /** A finding on the batch element with number index. */
-export interface Problem { index: number; message: string }
+export interface Problem { index: number; message: Message }
 
 /** Value type of an attribute or a view setting. */
 export interface ValueType {
@@ -233,7 +237,7 @@ export interface ModelProblem {
    */
   level: "error" | "warning";
   /** What is violated and why. */
-  message: string;
+  message: Message;
 }
 
 /** Rules over the project model. Called only if the project connected the plugin itself or it is its own plugin. */

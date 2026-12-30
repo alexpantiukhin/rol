@@ -19,7 +19,7 @@ fn codes(issues: &[Issue]) -> Vec<IssueCode> {
 // The description is non-Latin on purpose: non-ASCII text goes through parsing unchanged.
 fn parse_valid_description_yields_fields_with_positions() {
     let text = format!(
-        "id: {ID}\nname: service\ndescription: Что это\nown: true\nattributes:\n  - {{ name: port, type: std@1.0/integer }}\nview: std@1.0/card\n"
+        "id: {ID}\nname: service\ndescription: Café\nown: true\nattributes:\n  - {{ name: port, type: std@1.0/integer }}\nview: std@1.0/card\n"
     );
 
     let parsed = parse_description(Kind::Object, text.as_bytes());
@@ -32,7 +32,7 @@ fn parse_valid_description_yields_fields_with_positions() {
     assert_eq!(description.name.at, at(2, 7));
     assert_eq!(
         description.description.map(|d| d.value),
-        Some("Что это".to_owned())
+        Some("Café".to_owned())
     );
     assert_eq!(description.own.map(|o| o.value), Some(true));
     assert_eq!(description.attributes.len(), 1);

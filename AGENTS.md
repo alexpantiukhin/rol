@@ -2,4 +2,4 @@
 
 ## Rules
 
-- Issues in this repository are written in English only: titles, descriptions and comments.
+- Everything in this repository is written in English: code, comments, tests, documentation, commit messages, issues and pull requests. The only exception is `README.ru.md`, the Russian version of the README.

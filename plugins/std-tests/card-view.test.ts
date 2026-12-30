@@ -8,9 +8,9 @@ describe("card view", () => {
   it("card view: names are wrapped, HTML has no attribute values", () => {
     const short = viewContent("API");
     // Non-Latin letters on purpose: the width estimate counts characters, not bytes.
-    const long = viewContent("ы".repeat(80));
+    const long = viewContent("é".repeat(80));
     const lines = viewContent("a\n".repeat(9) + "a");
-    const wide = viewContent("ы".repeat(80), { width: 400 });
+    const wide = viewContent("é".repeat(80), { width: 400 });
     const [shortSize, longSize, linesSize, wideSize] = card().measure([short, long, lines, wide]);
 
     expect(shortSize!.width).toBe(160);
